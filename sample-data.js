@@ -9,9 +9,9 @@
     },
     rules: null,
     projects: [
-      { id: 'P001', code: 'PRJ-2026-001', name: '智能制造产线升级项目', owner: '王强', department: '制造事业部', startDate: '2026-03-01', endDate: '2026-12-31', totalBudget: 12000000, status: '在建', description: '老产线自动化改造、设备采购与控制系统集成。' },
-      { id: 'P002', code: 'PRJ-2026-002', name: '园区数字孪生平台项目', owner: '李敏', department: '数字化中心', startDate: '2026-06-01', endDate: '2027-05-31', totalBudget: 8500000, status: '在建', description: '园区BIM模型、物联平台和数据看板建设。' },
-      { id: 'P003', code: 'PRJ-2026-003', name: '供应链协同系统项目', owner: '赵磊', department: '供应链部', startDate: '2026-09-01', endDate: '2027-03-31', totalBudget: 5200000, status: '执行中', description: '供应商门户、寻源比价与合同履约协同。' }
+      { id: 'P001', code: 'PRJ-2026-001', name: '智能制造产线升级项目', owner: '张明', manager: '王强', department: '制造事业部', startDate: '2026-03-01', endDate: '2026-12-31', totalBudget: 12000000, status: '在建', description: '老产线自动化改造、设备采购与控制系统集成。' },
+      { id: 'P002', code: 'PRJ-2026-002', name: '园区数字孪生平台项目', owner: '陈华', manager: '李敏', department: '数字化中心', startDate: '2026-06-01', endDate: '2027-05-31', totalBudget: 8500000, status: '在建', description: '园区BIM模型、物联平台和数据看板建设。' },
+      { id: 'P003', code: 'PRJ-2026-003', name: '供应链协同系统项目', owner: '周涛', manager: '赵磊', department: '供应链部', startDate: '2026-09-01', endDate: '2027-03-31', totalBudget: 5200000, status: '执行中', description: '供应商门户、寻源比价与合同履约协同。' }
     ],
     budgetItems: [
       { id: 'B001', projectId: 'P001', code: 'B1.1', name: '设备采购', category: '资本性支出', plannedAmount: 6500000, plannedDate: '2026-05-31', owner: '采购部', note: '含进口关税与运输' },
@@ -26,12 +26,12 @@
       { id: 'B010', projectId: 'P003', code: 'B3.3', name: '云资源与运维', category: '运营支出', plannedAmount: 700000, plannedDate: '2027-03-31', owner: 'IT部', note: '一年云资源' }
     ],
     contracts: [
-      { id: 'C001', projectId: 'P001', contractNo: 'HT-2026-001', name: '高精度数控设备采购合同', counterparty: '华越装备有限公司', contractType: '采购合同', signDate: '2026-03-18', startDate: '2026-04-01', endDate: '2026-12-20', amount: 6800000, progressPercent: 68, status: '执行中', note: '含两次到货与终验收' },
-      { id: 'C002', projectId: 'P001', contractNo: 'HT-2026-002', name: '产线安装工程施工合同', counterparty: '宏基建工集团', contractType: '施工合同', signDate: '2026-05-10', startDate: '2026-06-01', endDate: '2026-12-31', amount: 2750000, progressPercent: 55, status: '执行中', note: '按月计量支付' },
-      { id: 'C003', projectId: 'P001', contractNo: 'HT-2026-003', name: '控制系统集成服务合同', counterparty: '智控科技有限公司', contractType: '服务合同', signDate: '2026-07-05', startDate: '2026-08-01', endDate: '2027-01-31', amount: 1950000, progressPercent: 35, status: '执行中', note: '按阶段交付源码和联调报告' },
-      { id: 'C004', projectId: 'P002', contractNo: 'HT-2026-004', name: '数字孪生平台许可合同', counterparty: '云图软件股份公司', contractType: '采购合同', signDate: '2026-07-20', startDate: '2026-08-01', endDate: '2026-12-31', amount: 3180000, progressPercent: 72, status: '执行中', note: '许可+实施包' },
-      { id: 'C005', projectId: 'P002', contractNo: 'HT-2026-005', name: 'BIM实施服务合同', counterparty: '数维工程咨询公司', contractType: '服务合同', signDate: '2026-10-12', startDate: '2026-11-01', endDate: '2027-04-30', amount: 2450000, progressPercent: 25, status: '执行中', note: '分三阶段验收' },
-      { id: 'C006', projectId: 'P003', contractNo: 'HT-2026-006', name: '供应链系统定制开发合同', counterparty: '联通软件技术有限公司', contractType: '开发合同', signDate: '2026-09-08', startDate: '2026-10-01', endDate: '2027-02-28', amount: 3300000, progressPercent: 30, status: '执行中', note: '里程碑付款' }
+      { id: 'C001', projectId: 'P001', contractNo: 'HT-2026-001', name: '高精度数控设备采购合同', counterparty: '华越装备有限公司', owner: '刘洋', contractType: '采购合同', signDate: '2026-03-18', startDate: '2026-04-01', endDate: '2026-12-20', amount: 6800000, progressPercent: 68, status: '执行中', note: '含两次到货与终验收' },
+      { id: 'C002', projectId: 'P001', contractNo: 'HT-2026-002', name: '产线安装工程施工合同', counterparty: '宏基建工集团', owner: '孙倩', contractType: '施工合同', signDate: '2026-05-10', startDate: '2026-06-01', endDate: '2026-12-31', amount: 2750000, progressPercent: 55, status: '执行中', note: '按月计量支付' },
+      { id: 'C003', projectId: 'P001', contractNo: 'HT-2026-003', name: '控制系统集成服务合同', counterparty: '智控科技有限公司', owner: '马骏', contractType: '服务合同', signDate: '2026-07-05', startDate: '2026-08-01', endDate: '2027-01-31', amount: 1950000, progressPercent: 35, status: '执行中', note: '按阶段交付源码和联调报告' },
+      { id: 'C004', projectId: 'P002', contractNo: 'HT-2026-004', name: '数字孪生平台许可合同', counterparty: '云图软件股份公司', owner: '李敏', contractType: '采购合同', signDate: '2026-07-20', startDate: '2026-08-01', endDate: '2026-12-31', amount: 3180000, progressPercent: 72, status: '执行中', note: '许可+实施包' },
+      { id: 'C005', projectId: 'P002', contractNo: 'HT-2026-005', name: 'BIM实施服务合同', counterparty: '数维工程咨询公司', owner: '赵雪', contractType: '服务合同', signDate: '2026-10-12', startDate: '2026-11-01', endDate: '2027-04-30', amount: 2450000, progressPercent: 25, status: '执行中', note: '分三阶段验收' },
+      { id: 'C006', projectId: 'P003', contractNo: 'HT-2026-006', name: '供应链系统定制开发合同', counterparty: '联通软件技术有限公司', owner: '赵磊', contractType: '开发合同', signDate: '2026-09-08', startDate: '2026-10-01', endDate: '2027-02-28', amount: 3300000, progressPercent: 30, status: '执行中', note: '里程碑付款' }
     ],
     milestones: [
       { id: 'M001', projectId: 'P001', contractId: 'C001', name: '设备第一批到货', baselineDate: '2026-07-15', forecastDate: '2026-07-18', actualDate: '2026-07-20', owner: '采购部', deliverable: '到货验收单', note: '因清关延误' },

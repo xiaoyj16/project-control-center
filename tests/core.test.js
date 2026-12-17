@@ -48,6 +48,12 @@ describe('PCM core engine', () => {
     assert.strictEqual(dec.actualOut, 1870000);
   });
 
+  it('includes project manager and contract owner fields', () => {
+    assert.ok(data.projects.every(p => p.manager));
+    assert.ok(data.contracts.every(c => c.owner));
+    assert.strictEqual(data.projects.find(p => p.id === 'P001').manager, '王强');
+    assert.strictEqual(data.contracts.find(c => c.id === 'C001').owner, '刘洋');
+  });
   it('detects unlinked data quality alerts', () => {
     const alerts = PCM.generateAlerts(data, today);
     assert.ok(alerts.some(a => a.rule === 'dataQuality' && a.target.includes('临时采购')));

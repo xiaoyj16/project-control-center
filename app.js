@@ -10,6 +10,7 @@
       fields: [
         { key: 'code', label: '项目编号', required: true },
         { key: 'name', label: '项目名称', required: true },
+        { key: 'manager', label: '项目经理' },
         { key: 'owner', label: '项目负责人' },
         { key: 'department', label: '责任部门' },
         { key: 'startDate', label: '计划开始日期', type: 'date' },
@@ -41,6 +42,7 @@
         { key: 'contractNo', label: '合同编号', required: true },
         { key: 'name', label: '合同名称', required: true },
         { key: 'counterparty', label: '合同相对方' },
+        { key: 'owner', label: '合同负责人' },
         { key: 'contractType', label: '合同类型', type: 'select', options: ['采购合同', '施工合同', '服务合同', '开发合同', '销售合同', '其他合同'] },
         { key: 'signDate', label: '签订日期', type: 'date' },
         { key: 'startDate', label: '执行开始日期', type: 'date' },
@@ -283,14 +285,14 @@
     const q = (el('projectSearch').value || '').toLowerCase();
     const status = el('projectStatus').value;
     const list = state.data.projects.filter(p => {
-      const text = `${p.code} ${p.name} ${p.owner} ${p.department}`.toLowerCase();
+      const text = `${p.code} ${p.name} ${p.manager} ${p.owner} ${p.department}`.toLowerCase();
       return (!q || text.includes(q)) && (!status || p.status === status);
     });
     const today = PCM.todayStr();
     const rows = list.map(p => {
       const m = PCM.projectMetrics(p, state.data, today);
       return `<tr>
-        <td>${esc(p.code)}</td><td><strong>${esc(p.name)}</strong></td><td>${esc(p.owner || '-')}</td><td>${esc(p.department || '-')}</td>
+        <td>${esc(p.code)}</td><td><strong>${esc(p.name)}</strong></td><td>${esc(p.manager || '-')}</td><td>${esc(p.owner || '-')}</td><td>${esc(p.department || '-')}</td>
         <td>${esc(p.startDate || '-')} ~ ${esc(p.endDate || '-')}</td>
         <td>${money(p.totalBudget)}</td><td>${money(m.plannedSpend)}</td><td>${money(m.actualSpend)}</td>
         <td>${pct(m.executionRate)}</td>
@@ -299,7 +301,7 @@
         <td><button class="btn small" data-edit="projects:${esc(p.id)}">编辑</button> <button class="btn small" data-drill="${esc(p.id)}">查看联动</button></td>
       </tr>`;
     }).join('');
-    el('projectTable').innerHTML = rows ? `<table><thead><tr><th>编号</th><th>项目</th><th>负责人</th><th>部门</th><th>计划工期</th><th>总预算</th><th>到期计划</th><th>实际支出</th><th>执行率</th><th>逾期节点</th><th>健康度</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">暂无项目</div>';
+    el('projectTable').innerHTML = rows ? `<table><thead><tr><th>编号</th><th>项目</th><th>项目经理</th><th>项目负责人</th><th>部门</th><th>计划工期</th><th>总预算</th><th>到期计划</th><th>实际支出</th><th>执行率</th><th>逾期节点</th><th>健康度</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">暂无项目</div>';
   }
 
   function renderBudget() {
@@ -324,12 +326,12 @@
     const pid = el('contractProject').value;
     const status = el('contractStatus').value;
     const today = PCM.todayStr();
-    const list = state.data.contracts.filter(c => (!pid || c.projectId === pid) && (!status || c.status === status) && (!q || `${c.contractNo} ${c.name} ${c.counterparty}`.toLowerCase().includes(q)));
+    const list = state.data.contracts.filter(c => (!pid || c.projectId === pid) && (!status || c.status === status) && (!q || `${c.contractNo} ${c.name} ${c.counterparty} ${c.owner}`.toLowerCase().includes(q)));
     const rows = list.map(c => {
       const m = PCM.contractMetrics(c, state.data.fundRecords, today);
       const pcls = m.progressDeviation > 0.2 ? 'bad' : m.progressDeviation > 0.1 ? 'warn' : 'good';
       return `<tr>
-        <td>${esc(projectName(c.projectId))}</td><td>${esc(c.contractNo)}</td><td><strong>${esc(c.name)}</strong></td><td>${esc(c.counterparty || '-')}</td>
+        <td>${esc(projectName(c.projectId))}</td><td>${esc(c.contractNo)}</td><td><strong>${esc(c.name)}</strong></td><td>${esc(c.counterparty || '-')}</td><td>${esc(c.owner || '-')}</td>
         <td>${esc(c.contractType)}</td><td>${money(c.amount)}</td>
         <td><span class="progress"><i class="${m.progressDeviation > .2 ? 'bad' : m.progressDeviation > .1 ? 'warn' : ''}" style="width:${Math.round(m.progress * 100)}%"></i></span> ${Math.round(m.progress * 100)}%</td>
         <td>${pct(m.elapsedRate)}</td><td>${money(m.paid)}</td><td>${pct(m.paymentRate)}</td>
@@ -337,7 +339,7 @@
         <td><button class="btn small" data-edit="contracts:${esc(c.id)}">编辑</button></td>
       </tr>`;
     }).join('');
-    el('contractTable').innerHTML = rows ? `<table><thead><tr><th>项目</th><th>合同号</th><th>名称</th><th>相对方</th><th>类型</th><th>金额</th><th>完成进度</th><th>时间进度</th><th>已付</th><th>付款率</th><th>进度偏差</th><th>状态</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">暂无合同</div>';
+    el('contractTable').innerHTML = rows ? `<table><thead><tr><th>项目</th><th>合同号</th><th>名称</th><th>相对方</th><th>负责人</th><th>类型</th><th>金额</th><th>完成进度</th><th>时间进度</th><th>已付</th><th>付款率</th><th>进度偏差</th><th>状态</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">暂无合同</div>';
   }
 
   function renderMilestones() {
