@@ -67,3 +67,9 @@
     ]
   };
 })(typeof window !== 'undefined' ? window : globalThis);
+
+Object.assign(global.PCM_SAMPLE_DATA, (typeof PCM_WORKBENCH !== 'undefined' ? PCM_WORKBENCH : require('./workbench.js')).sample());
+
+
+
+

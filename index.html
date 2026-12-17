@@ -20,8 +20,15 @@
       <button data-view="contracts">📄 合同管理</button>
       <button data-view="milestones">🚩 里程碑</button>
       <button data-view="funds">💰 资金计划</button>
+      <button data-view="worklogs">📘 工作台账</button>
+      <button data-view="keyTasks">🎯 重点工作</button>
+      <button data-view="talent">👤 人才成果</button>
+      <button data-view="party">🧭 党建工作</button>
+      <button data-view="assets">🖥️ 资产安全</button>
+      <button data-view="contractPlans">📋 验收计划</button>
+      <button data-view="imports">📥 导入中心</button>
       <button data-view="alerts">🔔 预警中心</button>
-      <button data-view="settings">⚙️ 阈值设置</button>
+      <button data-view="settings">⚙️ 系统管理</button>
       <div class="spacer"></div>
       <div class="version">v2.0 · BI Edition</div>
     </nav>
@@ -33,7 +40,23 @@
         <h2 id="pageTitle">总览驾驶舱</h2>
         <div class="sub" id="pageSub">动态分析项目计划、预算、合同、里程碑与资金执行情况</div>
       </div>
-      <div class="actions">
+      <div class="top-tools">
+          <label class="role-switch">
+            <span>角色</span>
+            <select id="roleSelect">
+              <option value="admin">系统管理员</option>
+              <option value="leader">部门领导</option>
+              <option value="operations">项目运行管理岗</option>
+              <option value="technical">专业技术管理岗</option>
+            </select>
+          </label>
+          <div class="global-search">
+            <input id="globalSearch" placeholder="全局搜索项目 / 合同 / 人员 / 任务…" autocomplete="off" />
+            <div class="search-results" id="globalSearchResults"></div>
+          </div>
+          <button class="btn bell" id="btnNotifications">🔔 <span id="notificationCount">0</span></button>
+        </div>
+        <div class="actions">
         <button class="btn" id="btnImport">导入</button>
         <input type="file" id="fileImport" accept="application/json" hidden />
         <button class="btn" id="btnExport">导出</button>
@@ -243,7 +266,141 @@
         </div>
       </section>
 
-      <section class="section" id="view-settings">
+            <section class="section" id="view-worklogs">
+        <div class="card">
+          <div class="toolbar">
+            <input class="grow" id="worklogSearch" placeholder="搜索标题 / 内容 / 作者" />
+            <select id="worklogProject" class="project-filter"></select>
+            <button class="btn primary" data-new="worklogs">新增工作日志</button>
+          </div>
+          <div class="table-wrap" id="worklogTable"></div>
+        </div>
+      </section>
+
+      <section class="section" id="view-keyTasks">
+        <div class="grid kpis" id="keyTaskKpis"></div>
+        <div class="card">
+          <div class="toolbar">
+            <input class="grow" id="keyTaskSearch" placeholder="搜索标题 / 负责人 / 说明" />
+            <select id="keyTaskProject" class="project-filter"></select>
+            <select id="keyTaskStatus"><option value="">全部状态</option><option>未开始</option><option>进行中</option><option>待验收</option><option>已完成</option><option>已取消</option></select>
+            <button class="btn primary" data-new="keyTasks">新增重点任务</button>
+          </div>
+          <div class="table-wrap" id="keyTaskTable"></div>
+        </div>
+      </section>
+
+      <section class="section" id="view-talent">
+        <div class="grid kpis" id="talentKpis"></div>
+        <div class="card">
+          <div class="toolbar">
+            <input class="grow" id="talentSearch" placeholder="搜索姓名 / 岗位 / 员工编号" />
+            <button class="btn primary" data-new="personnel">新增人员</button>
+          </div>
+          <div class="table-wrap" id="personnelTable"></div>
+        </div>
+        <div class="card">
+          <div class="toolbar">
+            <input class="grow" id="trainingSearch" placeholder="搜索培养方向 / 状态" />
+            <button class="btn primary" data-new="trainings">新增培养计划</button>
+          </div>
+          <div class="table-wrap" id="trainingTable"></div>
+        </div>
+        <div class="card">
+          <div class="toolbar">
+            <input class="grow" id="achievementSearch" placeholder="搜索成果 / 年度 / 类别" />
+            <button class="btn primary" data-new="achievements">新增成果</button>
+          </div>
+          <div class="table-wrap" id="achievementTable"></div>
+        </div>
+        <div class="card">
+          <div class="toolbar">
+            <input class="grow" id="awardSearch" placeholder="搜索奖励 / 认证" />
+            <button class="btn primary" data-new="awards">新增奖励/认证</button>
+          </div>
+          <div class="table-wrap" id="awardTable"></div>
+        </div>
+      </section>
+
+      <section class="section" id="view-party">
+        <div class="grid kpis" id="partyKpis"></div>
+        <div class="card">
+          <div class="toolbar">
+            <input class="grow" id="partySearch" placeholder="搜索支部 / 学习 / 大会 / 党员" />
+            <button class="btn primary" data-new="partyInfo">维护支部信息</button>
+          </div>
+          <div class="table-wrap" id="partyInfoTable"></div>
+        </div>
+        <div class="card">
+          <div class="toolbar">
+            <input class="grow" id="partyStudySearch" placeholder="搜索学习计划" />
+            <button class="btn primary" data-new="partyStudies">新增学习计划</button>
+          </div>
+          <div class="table-wrap" id="partyStudyTable"></div>
+        </div>
+        <div class="card">
+          <div class="toolbar">
+            <input class="grow" id="partyMeetingSearch" placeholder="搜索支部大会 / 主题党日" />
+            <button class="btn primary" data-new="partyMeetings">新增大会记录</button>
+          </div>
+          <div class="table-wrap" id="partyMeetingTable"></div>
+        </div>
+        <div class="card">
+          <div class="toolbar">
+            <input class="grow" id="partyMemberSearch" placeholder="搜索党员 / 类别 / 党小组" />
+            <button class="btn primary" data-new="partyMembers">维护党员属性</button>
+          </div>
+          <div class="table-wrap" id="partyMemberTable"></div>
+        </div>
+        <div class="card">
+          <div class="toolbar">
+            <input class="grow" id="partyOtherSearch" placeholder="搜索谈话 / 突击队 / 帮扶 / 宣传" />
+          </div>
+          <div class="table-wrap" id="partyOtherTable"></div>
+        </div>
+      </section>
+
+      <section class="section" id="view-assets">
+        <div class="grid kpis" id="assetKpis"></div>
+        <div class="card">
+          <div class="toolbar">
+            <input class="grow" id="assetSearch" placeholder="搜索资产编号 / 名称 / 位置" />
+            <button class="btn primary" data-new="assets">新增资产</button>
+          </div>
+          <div class="table-wrap" id="assetTable"></div>
+        </div>
+        <div class="card">
+          <div class="toolbar">
+            <input class="grow" id="securitySearch" placeholder="搜索系统 / 负责人 / 风险" />
+            <button class="btn primary" data-new="securityRecords">新增安全记录</button>
+          </div>
+          <div class="table-wrap" id="securityTable"></div>
+        </div>
+      </section>
+
+      <section class="section" id="view-contractPlans">
+        <div class="grid kpis" id="contractPlanKpis"></div>
+        <div class="card">
+          <div class="toolbar">
+            <input class="grow" id="contractPlanSearch" placeholder="搜索合同 / 验收模式" />
+            <button class="btn primary" data-new="contractPlans">新增验收计划</button>
+          </div>
+          <div class="table-wrap" id="contractPlanTable"></div>
+        </div>
+      </section>
+
+      <section class="section" id="view-imports">
+        <div class="card">
+          <div class="toolbar">
+            <input class="grow" id="importSearch" placeholder="搜索导入批次" />
+            <button class="btn primary" id="btnImportCenter">导入 JSON 数据</button>
+            <button class="btn" id="btnDownloadTemplate">下载 JSON 模板</button>
+          </div>
+          <div class="table-wrap" id="importTable"></div>
+        </div>
+      </section>
+
+<section class="section" id="view-settings">
         <div class="card">
           <h3>组织显示设置</h3>
           <div class="grid two-col">
@@ -287,7 +444,15 @@
 <div class="toast" id="toast"></div>
 
 <script src="core.js"></script>
+  <script src="workbench.js"></script>
 <script src="sample-data.js"></script>
 <script src="app.js"></script>
+  <script src="workbench-ui.js"></script>
+  <div class="notification-drawer" id="notificationDrawer">
+    <header><strong>通知中心</strong><button class="btn small" id="btnCloseNotifications">关闭</button></header>
+    <div id="notificationList"></div>
+  </div>
 </body>
 </html>
+
+

@@ -1,6 +1,7 @@
 ﻿(function () {
   'use strict';
   const PCM = window.PCM;
+  const WB = window.PCM_WORKBENCH;
   const KEY = 'pcm_data_v1';
   const state = { view: 'dashboard', editing: null, filters: {}, asOfDate: null, dashboardProject: '' };
 
@@ -81,6 +82,247 @@
         { key: 'note', label: '备注 / 款项说明', type: 'textarea', full: true }
       ],
       defaults: { direction: 'out', recordType: 'plan' }
+    },
+    worklogs: {
+      title: '工作日志',
+      fields: [
+        { key: 'projectId', label: '所属项目', type: 'project', required: true },
+        { key: 'date', label: '日期', type: 'date', required: true },
+        { key: 'title', label: '标题', required: true },
+        { key: 'content', label: '工作内容', type: 'textarea', full: true },
+        { key: 'progress', label: '进度（%）', type: 'number', min: 0, max: 100, step: '1' },
+        { key: 'issue', label: '存在问题', type: 'textarea', full: true },
+        { key: 'nextPlan', label: '下一步计划', type: 'textarea', full: true },
+        { key: 'author', label: '记录人' }
+      ],
+      defaults: { progress: 0 }
+    },
+    keyTasks: {
+      title: '重点任务',
+      fields: [
+        { key: 'projectId', label: '所属项目', type: 'project', required: true },
+        { key: 'title', label: '任务标题', required: true },
+        { key: 'description', label: '任务说明', type: 'textarea', full: true },
+        { key: 'owner', label: '负责人' },
+        { key: 'priority', label: '优先级', type: 'select', options: ['高', '中', '低'] },
+        { key: 'status', label: '状态', type: 'select', options: ['未开始', '进行中', '待验收', '已完成', '已取消'] },
+        { key: 'progress', label: '进度（%）', type: 'number', min: 0, max: 100, step: '1' },
+        { key: 'startDate', label: '开始日期', type: 'date' },
+        { key: 'endDate', label: '完成日期', type: 'date' },
+        { key: 'feedback', label: '执行反馈', type: 'textarea', full: true }
+      ],
+      defaults: { priority: '中', status: '进行中', progress: 0 }
+    },
+    personnel: {
+      title: '人员',
+      fields: [
+        { key: 'employeeNo', label: '员工编号', required: true },
+        { key: 'name', label: '姓名', required: true },
+        { key: 'birthMonth', label: '出生月份' },
+        { key: 'age', label: '年龄', type: 'number', min: 0, max: 120, step: '1' },
+        { key: 'joinDate', label: '参加工作时间', type: 'date' },
+        { key: 'education', label: '学历', type: 'select', options: ['博士', '硕士', '本科', '专科', '其他'] },
+        { key: 'major', label: '专业' },
+        { key: 'school', label: '学校' },
+        { key: 'position', label: '岗位' },
+        { key: 'experience', label: '主要经历', type: 'textarea', full: true },
+        { key: 'achievements', label: '成果简述', type: 'textarea', full: true },
+        { key: 'strengths', label: '优势', type: 'textarea', full: true },
+        { key: 'intention', label: '发展意向', type: 'textarea', full: true },
+        { key: 'resources', label: '资源', type: 'textarea', full: true },
+        { key: 'emergencyContact', label: '紧急联系人' },
+        { key: 'note', label: '备注', type: 'textarea', full: true }
+      ],
+      defaults: {}
+    },
+    trainings: {
+      title: '培养计划',
+      fields: [
+        { key: 'personnelId', label: '关联人员', type: 'personnel', required: true },
+        { key: 'direction', label: '培养方向', required: true },
+        { key: 'targetLevel', label: '等级目标' },
+        { key: 'measures', label: '培养措施', type: 'textarea', full: true },
+        { key: 'expectedOutcome', label: '预期成果', type: 'textarea', full: true },
+        { key: 'cycle', label: '培养周期' },
+        { key: 'status', label: '状态', type: 'select', options: ['未开始', '进行中', '已完成', '已暂停'] }
+      ],
+      defaults: { status: '进行中' }
+    },
+    achievements: {
+      title: '成果',
+      fields: [
+        { key: 'name', label: '成果名称', required: true },
+        { key: 'year', label: '年度', type: 'number', step: '1' },
+        { key: 'category', label: '类别', type: 'select', options: ['技术成果', '管理成果', '平台成果', '其他成果'] },
+        { key: 'level', label: '级别', type: 'select', options: ['中心级', '部门级', '公司级', '行业级', '其他'] },
+        { key: 'type', label: '类型' },
+        { key: 'description', label: '说明', type: 'textarea', full: true },
+        { key: 'awardSummary', label: '获奖简述', type: 'textarea', full: true },
+        { key: 'participants', label: '参与人' },
+        { key: 'note', label: '备注', type: 'textarea', full: true }
+      ],
+      defaults: { year: 2026, category: '技术成果', level: '部门级' }
+    },
+    awards: {
+      title: '奖励/认证',
+      fields: [
+        { key: 'achievementId', label: '关联成果', type: 'achievement' },
+        { key: 'name', label: '名称', required: true },
+        { key: 'year', label: '年度', type: 'number', step: '1' },
+        { key: 'type', label: '类型' },
+        { key: 'level', label: '级别' },
+        { key: 'recipient', label: '获得者' },
+        { key: 'note', label: '说明', type: 'textarea', full: true }
+      ],
+      defaults: { year: 2026 }
+    },
+    partyInfo: {
+      title: '支部信息',
+      fields: [
+        { key: 'branchName', label: '支部名称', required: true },
+        { key: 'foundedDate', label: '成立日期', type: 'date' },
+        { key: 'secretary', label: '书记' },
+        { key: 'disciplineCommittee', label: '纪律委员' },
+        { key: 'organizationCommittee', label: '组织委员' },
+        { key: 'publicityCommittee', label: '宣传委员' },
+        { key: 'summary', label: '简介', type: 'textarea', full: true }
+      ],
+      defaults: {}
+    },
+    partyStudies: {
+      title: '学习计划',
+      fields: [
+        { key: 'title', label: '学习主题', required: true },
+        { key: 'type', label: '学习类型', type: 'select', options: ['第一议题', '基础理论', '专题学习', '其他'] },
+        { key: 'planDate', label: '计划日期', type: 'date' },
+        { key: 'actualDate', label: '实际日期', type: 'date' },
+        { key: 'leader', label: '领学人' },
+        { key: 'participants', label: '参学人数', type: 'number', step: '1' },
+        { key: 'completionRate', label: '完成率（%）', type: 'number', min: 0, max: 100, step: '1' },
+        { key: 'content', label: '学习内容', type: 'textarea', full: true }
+      ],
+      defaults: { type: '第一议题', completionRate: 0 }
+    },
+    partyMeetings: {
+      title: '支部大会',
+      fields: [
+        { key: 'type', label: '会议类型', type: 'select', options: ['党员大会', '支委会', '民主评议', '集中学习', '主题党日'] },
+        { key: 'date', label: '日期', type: 'date', required: true },
+        { key: 'host', label: '主持人' },
+        { key: 'participants', label: '参会人数', type: 'number', step: '1' },
+        { key: 'topic', label: '主题' },
+        { key: 'content', label: '内容', type: 'textarea', full: true },
+        { key: 'studyIds', label: '关联学习计划 ID（逗号分隔）' }
+      ],
+      defaults: { type: '党员大会' }
+    },
+    partyMembers: {
+      title: '党员属性',
+      fields: [
+        { key: 'personnelId', label: '关联人员', type: 'personnel', required: true },
+        { key: 'category', label: '党内类别', type: 'select', options: ['党员', '正式党员', '预备党员', '入党积极分子', '发展对象', '提交入党申请', '支部书记', '纪律委员', '组织委员', '宣传委员', '群众'] },
+        { key: 'group', label: '党小组' },
+        { key: 'joinDate', label: '申请入党日期', type: 'date' },
+        { key: 'activeDate', label: '确定为积极分子日期', type: 'date' },
+        { key: 'formalDate', label: '转为正式党员日期', type: 'date' },
+        { key: 'pioneerPost', label: '先锋岗' },
+        { key: 'responsibilityArea', label: '责任区' },
+        { key: 'note', label: '备注', type: 'textarea', full: true }
+      ],
+      defaults: { category: '党员' }
+    },
+    partyTalks: {
+      title: '廉政谈话',
+      fields: [
+        { key: 'person', label: '谈话对象', required: true },
+        { key: 'type', label: '谈话类型' },
+        { key: 'date', label: '日期', type: 'date', required: true },
+        { key: 'talker', label: '谈话人' },
+        { key: 'content', label: '内容', type: 'textarea', full: true },
+        { key: 'feedback', label: '反馈', type: 'textarea', full: true },
+        { key: 'status', label: '状态', type: 'select', options: ['进行中', '已完成', '需跟进'] }
+      ],
+      defaults: { status: '进行中' }
+    },
+    partyTeams: {
+      title: '突击队活动',
+      fields: [
+        { key: 'team', label: '队伍', required: true },
+        { key: 'activity', label: '活动', required: true },
+        { key: 'date', label: '日期', type: 'date', required: true },
+        { key: 'leader', label: '队长' },
+        { key: 'participants', label: '参与人员' },
+        { key: 'content', label: '内容', type: 'textarea', full: true },
+        { key: 'effect', label: '成效', type: 'textarea', full: true },
+        { key: 'status', label: '状态', type: 'select', options: ['进行中', '已完成', '已暂停'] }
+      ],
+      defaults: { status: '进行中' }
+    },
+    partyPairs: {
+      title: '结对帮扶',
+      fields: [
+        { key: 'partyMember', label: '党员', required: true },
+        { key: 'partner', label: '结对对象', required: true },
+        { key: 'date', label: '结对日期', type: 'date', required: true },
+        { key: 'goal', label: '目标', type: 'textarea', full: true },
+        { key: 'measures', label: '措施', type: 'textarea', full: true },
+        { key: 'progress', label: '进展', type: 'textarea', full: true },
+        { key: 'status', label: '状态', type: 'select', options: ['进行中', '已完成', '已暂停'] }
+      ],
+      defaults: { status: '进行中' }
+    },
+    partyNews: {
+      title: '新闻宣传',
+      fields: [
+        { key: 'title', label: '标题', required: true },
+        { key: 'type', label: '类型' },
+        { key: 'date', label: '发布日期', type: 'date', required: true },
+        { key: 'platform', label: '平台' },
+        { key: 'author', label: '作者' },
+        { key: 'summary', label: '摘要', type: 'textarea', full: true },
+        { key: 'link', label: '链接' },
+        { key: 'status', label: '状态', type: 'select', options: ['草稿', '已发布', '已归档'] }
+      ],
+      defaults: { status: '草稿' }
+    },
+    assets: {
+      title: '资产',
+      fields: [
+        { key: 'code', label: '资产编号', required: true },
+        { key: 'name', label: '资产名称', required: true },
+        { key: 'type', label: '类型' },
+        { key: 'model', label: '型号' },
+        { key: 'location', label: '位置' },
+        { key: 'owner', label: '保管人' },
+        { key: 'status', label: '状态', type: 'select', options: ['正常', '维修中', '停用', '报废'] },
+        { key: 'purchaseDate', label: '购置日期', type: 'date' },
+        { key: 'value', label: '价值（元）', type: 'number', step: '0.01' }
+      ],
+      defaults: { status: '正常' }
+    },
+    securityRecords: {
+      title: '安全记录',
+      fields: [
+        { key: 'systemName', label: '系统名称', required: true },
+        { key: 'level', label: '等保/安全级别' },
+        { key: 'owner', label: '负责人' },
+        { key: 'status', label: '状态' },
+        { key: 'lastCheckDate', label: '最近检查日期', type: 'date' },
+        { key: 'nextCheckDate', label: '下次检查日期', type: 'date' },
+        { key: 'riskCount', label: '风险数', type: 'number', step: '1' },
+        { key: 'note', label: '说明', type: 'textarea', full: true }
+      ],
+      defaults: { riskCount: 0 }
+    },
+    contractPlans: {
+      title: '验收计划',
+      fields: [
+        { key: 'contractId', label: '关联合同', type: 'contract', required: true },
+        { key: 'mode', label: '验收模式', type: 'select', options: ['一次性验收', '阶段验收'] },
+        { key: 'stages', label: '阶段 JSON', type: 'stages' },
+        { key: 'note', label: '备注', type: 'textarea', full: true }
+      ],
+      defaults: { mode: '阶段验收' }
     }
   };
 
@@ -100,6 +342,7 @@
     data.settings = Object.assign(base.settings, data.settings || {});
     data.rules = Array.isArray(data.rules) && data.rules.length ? data.rules : PCM.defaultRules();
     ['projects', 'budgetItems', 'contracts', 'milestones', 'fundRecords'].forEach(k => { data[k] = Array.isArray(data[k]) ? data[k] : []; });
+    WB.normalize(data);
     return data;
   }
   function load() {
@@ -113,6 +356,13 @@
   function projectOptions(selected) {
     return state.data.projects.map(p => `<option value="${esc(p.id)}" ${p.id === selected ? 'selected' : ''}>${esc(p.code)} ${esc(p.name)}</option>`).join('');
   }
+  function personnelOptions(selected) {
+    return `<option value="">请选择人员</option>` + state.data.personnel.map(p => `<option value="${esc(p.id)}" ${p.id === selected ? 'selected' : ''}>${esc(p.employeeNo)} ${esc(p.name)}</option>`).join('');
+  }
+  function achievementOptions(selected) {
+    return `<option value="">未关联</option>` + state.data.achievements.map(a => `<option value="${esc(a.id)}" ${a.id === selected ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
+  }
+
   function contractOptions(selected) {
     return `<option value="">未关联</option>` + state.data.contracts.map(c => `<option value="${esc(c.id)}" ${c.id === selected ? 'selected' : ''}>${esc(c.contractNo)} ${esc(c.name)}（${esc(projectName(c.projectId))}）</option>`).join('');
   }
@@ -138,6 +388,17 @@
     });
   }
 
+  function getSummary(dataArg) {
+    const data = dataArg || scopedData();
+    const today = effectiveToday();
+    const base = PCM.summary(data, today);
+    const wbMetrics = WB.metrics(data, today);
+    const wbAlerts = WB.alerts(data, today);
+    const order = { high: 0, medium: 1, low: 2 };
+    const alerts = base.alerts.concat(wbAlerts).sort((a,b)=>order[a.level]-order[b.level]);
+    return Object.assign({}, base, wbMetrics, { alerts });
+  }
+
   function sparkline(values, color) {
     const nums = values.map(PCM.num);
     if (nums.length < 2) return '';
@@ -150,7 +411,7 @@
 
   function renderKpis() {
     const data = scopedData();
-    const s = PCM.summary(data, effectiveToday());
+    const s = getSummary(data);
     const flow = PCM.monthlyCashflow(data.fundRecords).filter(f => f.month <= effectiveToday().slice(0, 7));
     const actualOutTrend = flow.map(f => f.actualOut);
     const actualInTrend = flow.map(f => f.actualIn);
@@ -639,7 +900,7 @@
   }
 
   function renderAlerts() {
-    const s = PCM.summary(state.data, effectiveToday());
+    const s = getSummary();
     const q = (el('alertSearch').value || '').toLowerCase();
     const level = el('alertLevel').value;
     const list = s.alerts.filter(a => (!level || a.level === level) && (!q || `${a.title} ${a.target} ${a.detail} ${a.suggestion}`.toLowerCase().includes(q)));
@@ -687,6 +948,12 @@
         input = `<select data-field="${f.key}"><option value="">请选择项目</option>${projectOptions(value)}</select>`;
       } else if (f.type === 'contract') {
         input = `<select data-field="${f.key}">${contractOptions(value)}</select>`;
+      } else if (f.type === 'personnel') {
+        input = `<select data-field="${f.key}">${personnelOptions(value)}</select>`;
+      } else if (f.type === 'achievement') {
+        input = `<select data-field="${f.key}">${achievementOptions(value)}</select>`;
+      } else if (f.type === 'stages') {
+        input = `<textarea data-field="${f.key}" class="stage-json" placeholder="阶段 JSON，可由系统生成">${esc(JSON.stringify(value || [], null, 2))}</textarea>`;
       } else if (f.type === 'textarea') {
         input = `<textarea data-field="${f.key}">${esc(value)}</textarea>`;
       } else {
@@ -710,6 +977,10 @@
       const field = config.fields.find(f => f.key === input.dataset.field);
       let value = input.value;
       if (field.type === 'number') value = PCM.num(value);
+      if (field.type === 'stages') {
+        try { value = JSON.parse(value || '[]'); if (!Array.isArray(value)) throw new Error('not array'); }
+        catch (e) { valid = false; }
+      }
       if (field.required && (value === '' || (field.type === 'number' && !isFinite(value)))) valid = false;
       values[field.key] = value;
     });
@@ -778,6 +1049,7 @@
 
   function renderView() {
     renderProjectFilters();
+    if (window.PCM_WORKBENCH_UI && window.PCM_WORKBENCH_UI.renderView(state.view)) return;
     if (state.view === 'dashboard') { renderInsights(); renderKpis(); renderDashboardCharts(); }
     if (state.view === 'projects') renderProjects();
     if (state.view === 'budget') renderBudget();
@@ -851,10 +1123,18 @@
   function init() {
     state.data = load();
     bind();
+    if (window.PCM_WORKBENCH_UI && window.PCM_WORKBENCH_UI.bind) window.PCM_WORKBENCH_UI.bind();
     renderAll();
     const s = PCM.summary(state.data, effectiveToday());
     if (s.highAlerts) toast(`发现 ${s.highAlerts} 条高风险预警，请查看预警中心`);
   }
 
+  window.PCM_APP = {
+    state, el, esc, money, pct, clone, uid, projectName, contractLabel,
+    effectiveToday, scopedData, getSummary, switchView, renderView, renderAll, openModal,
+    save, load, normalize, toast
+  };
+
   document.addEventListener('DOMContentLoaded', init);
 })();
+
