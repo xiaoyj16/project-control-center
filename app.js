@@ -1,0 +1,613 @@
+﻿(function () {
+  'use strict';
+  const PCM = window.PCM;
+  const KEY = 'pcm_data_v1';
+  const state = { view: 'dashboard', editing: null, filters: {} };
+
+  const entityConfig = {
+    projects: {
+      title: '项目',
+      fields: [
+        { key: 'code', label: '项目编号', required: true },
+        { key: 'name', label: '项目名称', required: true },
+        { key: 'owner', label: '项目负责人' },
+        { key: 'department', label: '责任部门' },
+        { key: 'startDate', label: '计划开始日期', type: 'date' },
+        { key: 'endDate', label: '计划结束日期', type: 'date' },
+        { key: 'totalBudget', label: '项目总预算（元）', type: 'number', step: '0.01' },
+        { key: 'status', label: '项目状态', type: 'select', options: ['立项', '在建', '执行中', '已完工', '暂停'] },
+        { key: 'description', label: '项目说明', type: 'textarea', full: true }
+      ],
+      defaults: { status: '立项' }
+    },
+    budgetItems: {
+      title: '预算计划',
+      fields: [
+        { key: 'projectId', label: '所属项目', type: 'project', required: true },
+        { key: 'code', label: '预算编号', required: true },
+        { key: 'name', label: '预算科目 / 工作包', required: true },
+        { key: 'category', label: '预算类别', type: 'select', options: ['资本性支出', '工程支出', '服务支出', '无形资产', '运营支出', '其他支出'] },
+        { key: 'plannedAmount', label: '计划金额（元）', type: 'number', step: '0.01', required: true },
+        { key: 'plannedDate', label: '计划支出日期', type: 'date' },
+        { key: 'owner', label: '责任岗位' },
+        { key: 'note', label: '备注', type: 'textarea', full: true }
+      ],
+      defaults: { category: '工程支出' }
+    },
+    contracts: {
+      title: '合同',
+      fields: [
+        { key: 'projectId', label: '所属项目', type: 'project', required: true },
+        { key: 'contractNo', label: '合同编号', required: true },
+        { key: 'name', label: '合同名称', required: true },
+        { key: 'counterparty', label: '合同相对方' },
+        { key: 'contractType', label: '合同类型', type: 'select', options: ['采购合同', '施工合同', '服务合同', '开发合同', '销售合同', '其他合同'] },
+        { key: 'signDate', label: '签订日期', type: 'date' },
+        { key: 'startDate', label: '执行开始日期', type: 'date' },
+        { key: 'endDate', label: '执行结束日期', type: 'date' },
+        { key: 'amount', label: '合同金额（元）', type: 'number', step: '0.01', required: true },
+        { key: 'progressPercent', label: '完成进度（%）', type: 'number', min: 0, max: 100, step: '0.1' },
+        { key: 'status', label: '合同状态', type: 'select', options: ['待签订', '执行中', '已完结', '已中止'] },
+        { key: 'note', label: '合同条款 / 付款条件备注', type: 'textarea', full: true }
+      ],
+      defaults: { contractType: '采购合同', status: '执行中', progressPercent: 0 }
+    },
+    milestones: {
+      title: '里程碑',
+      fields: [
+        { key: 'projectId', label: '所属项目', type: 'project', required: true },
+        { key: 'contractId', label: '关联合同', type: 'contract' },
+        { key: 'name', label: '里程碑名称', required: true },
+        { key: 'baselineDate', label: '基准日期', type: 'date', required: true },
+        { key: 'forecastDate', label: '预测完成日期', type: 'date' },
+        { key: 'actualDate', label: '实际完成日期', type: 'date' },
+        { key: 'owner', label: '责任人' },
+        { key: 'deliverable', label: '交付物 / 验收标准' },
+        { key: 'note', label: '备注', type: 'textarea', full: true }
+      ],
+      defaults: {}
+    },
+    fundRecords: {
+      title: '资金记录',
+      fields: [
+        { key: 'projectId', label: '所属项目', type: 'project', required: true },
+        { key: 'contractId', label: '关联合同', type: 'contract' },
+        { key: 'direction', label: '资金方向', type: 'select', options: [{ value: 'in', label: '流入（回款/拨款）' }, { value: 'out', label: '流出（付款/支出）' }] },
+        { key: 'recordType', label: '记录类型', type: 'select', options: [{ value: 'plan', label: '计划' }, { value: 'actual', label: '实际' }] },
+        { key: 'date', label: '发生日期', type: 'date', required: true },
+        { key: 'amount', label: '金额（元）', type: 'number', step: '0.01', required: true },
+        { key: 'note', label: '备注 / 款项说明', type: 'textarea', full: true }
+      ],
+      defaults: { direction: 'out', recordType: 'plan' }
+    }
+  };
+
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  function el(id) { return document.getElementById(id); }
+  function money(v) { return PCM.fmtMoney(v, state.data.settings.displayUnit === 'wan' ? 'wan' : 'yuan'); }
+  function pct(v) { return PCM.fmtPercent(v); }
+  function toast(msg) { const t = el('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2200); }
+  function clone(v) { return JSON.parse(JSON.stringify(v)); }
+  function uid() { return 'X' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function projectName(id) { const p = state.data.projects.find(x => x.id === id); return p ? p.name : '未关联'; }
+  function contractLabel(id) { const c = state.data.contracts.find(x => x.id === id); return c ? `${c.contractNo} ${c.name}` : '未关联'; }
+
+  function normalize(data) {
+    const base = PCM.emptyData();
+    data = data || {};
+    data.settings = Object.assign(base.settings, data.settings || {});
+    data.rules = Array.isArray(data.rules) && data.rules.length ? data.rules : PCM.defaultRules();
+    ['projects', 'budgetItems', 'contracts', 'milestones', 'fundRecords'].forEach(k => { data[k] = Array.isArray(data[k]) ? data[k] : []; });
+    return data;
+  }
+  function load() {
+    let data = null;
+    try { data = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { data = null; }
+    if (!data || !data.projects) { data = clone(window.PCM_SAMPLE_DATA); data.rules = PCM.defaultRules(); }
+    return normalize(data);
+  }
+  function save() { localStorage.setItem(KEY, JSON.stringify(state.data)); }
+
+  function projectOptions(selected) {
+    return state.data.projects.map(p => `<option value="${esc(p.id)}" ${p.id === selected ? 'selected' : ''}>${esc(p.code)} ${esc(p.name)}</option>`).join('');
+  }
+  function contractOptions(selected) {
+    return `<option value="">未关联</option>` + state.data.contracts.map(c => `<option value="${esc(c.id)}" ${c.id === selected ? 'selected' : ''}>${esc(c.contractNo)} ${esc(c.name)}（${esc(projectName(c.projectId))}）</option>`).join('');
+  }
+  function renderProjectFilters() {
+    document.querySelectorAll('.project-filter').forEach(select => {
+      const value = select.value;
+      select.innerHTML = `<option value="">全部项目</option>` + state.data.projects.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+      select.value = value;
+    });
+  }
+
+  function renderKpis() {
+    const s = PCM.summary(state.data, PCM.todayStr());
+    const cards = [
+      { label: '项目总数 / 在建', value: `${s.projectTotal} / ${s.activeProjects}`, foot: `高风险预警 ${s.highAlerts} 条`, cls: s.highAlerts ? 'bad' : 'good' },
+      { label: '项目总预算', value: money(s.totalBudget), foot: `计划支出 ${money(s.plannedSpend)}`, cls: '' },
+      { label: '实际支出', value: money(s.actualSpend), foot: `预算执行率 ${pct(s.totalBudget ? s.actualSpend / s.totalBudget : 0)}`, cls: s.actualSpend > s.totalBudget ? 'bad' : 'good' },
+      { label: '支出偏差', value: money(s.actualSpend - s.plannedSpend), foot: `偏差率 ${pct(s.plannedSpend ? (s.actualSpend - s.plannedSpend) / s.plannedSpend : 0)}`, cls: s.actualSpend > s.plannedSpend ? 'warn' : 'good' },
+      { label: '合同总额 / 已付', value: `${money(s.contractTotal)} / ${money(s.paid)}`, foot: `合同付款率 ${pct(s.contractTotal ? s.paid / s.contractTotal : 0)}`, cls: '' },
+      { label: '逾期里程碑', value: `${s.milestoneDelayed} / ${s.milestoneTotal}`, foot: `有风险 ${s.milestoneRisk} 个`, cls: s.milestoneDelayed ? 'bad' : 'good' },
+      { label: '累计资金结余', value: money(s.cashBalance), foot: `实际流入 ${money(s.actualIn)}`, cls: s.cashBalance < 0 ? 'bad' : 'good' },
+      { label: '预警合计', value: `${s.alerts.length}`, foot: `高 ${s.highAlerts} / 中 ${s.mediumAlerts} / 低 ${s.lowAlerts}`, cls: s.highAlerts ? 'bad' : s.mediumAlerts ? 'warn' : 'good' }
+    ];
+    el('kpiGrid').innerHTML = cards.map(c => `<div class="kpi ${c.cls}"><div class="label">${esc(c.label)}</div><div class="value">${esc(c.value)}</div><div class="foot">${esc(c.foot)}</div></div>`).join('');
+  }
+
+  function barChart(container, categories, series) {
+    const width = 860, height = 300, left = 80, bottom = 46, top = 24;
+    const values = series.flatMap(s => s.data.map(PCM.num));
+    const max = Math.max(1, ...values.map(Math.abs));
+    const plotW = width - left - 20, plotH = height - top - bottom;
+    const groupW = plotW / Math.max(1, categories.length);
+    const barW = Math.max(4, groupW / (series.length + 1));
+    let svg = `<svg class="chart" viewBox="0 0 ${width} ${height}" role="img">`;
+    for (let i = 0; i <= 4; i++) {
+      const y = top + plotH - plotH * i / 4;
+      const val = max * i / 4;
+      svg += `<line x1="${left}" y1="${y}" x2="${width - 20}" y2="${y}" stroke="#e8edf5" /><text x="${left - 8}" y="${y + 4}" text-anchor="end" font-size="10" fill="#64708a">${money(val)}</text>`;
+    }
+    categories.forEach((cat, ci) => {
+      const cx = left + groupW * ci + groupW / 2;
+      series.forEach((s, si) => {
+        const h = Math.max(0, plotH * PCM.num(s.data[ci]) / max);
+        const x = cx - (series.length * barW) / 2 + barW * si;
+        svg += `<rect x="${x.toFixed(1)}" y="${(top + plotH - h).toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${s.color}"><title>${esc(cat)} ${esc(s.name)}：${money(s.data[ci])}</title></rect>`;
+      });
+      svg += `<text x="${cx}" y="${height - 24}" text-anchor="middle" font-size="10" fill="#475467">${esc(cat.length > 10 ? cat.slice(0, 10) + '…' : cat)}</text>`;
+    });
+    svg += `</svg><div class="legend">` + series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('') + `</div>`;
+    container.innerHTML = svg;
+  }
+
+  function lineChart(container, categories, series) {
+    const width = 860, height = 300, left = 80, bottom = 46, top = 24;
+    const values = series.flatMap(s => s.data.map(PCM.num));
+    const max = Math.max(1, ...values.map(Math.abs));
+    const plotW = width - left - 30, plotH = height - top - bottom;
+    const x = i => left + (categories.length <= 1 ? plotW / 2 : plotW * i / (categories.length - 1));
+    const y = v => top + plotH - plotH * PCM.num(v) / max;
+    let svg = `<svg class="chart" viewBox="0 0 ${width} ${height}" role="img">`;
+    for (let i = 0; i <= 4; i++) {
+      const yy = top + plotH - plotH * i / 4;
+      svg += `<line x1="${left}" y1="${yy}" x2="${width - 30}" y2="${yy}" stroke="#e8edf5" /><text x="${left - 8}" y="${yy + 4}" text-anchor="end" font-size="10" fill="#64708a">${money(max * i / 4)}</text>`;
+    }
+    series.forEach(s => {
+      const pts = s.data.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+      svg += `<polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="2.5" stroke-linejoin="round" />`;
+      s.data.forEach((v, i) => {
+        svg += `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.5" fill="white" stroke="${s.color}" stroke-width="2"><title>${esc(categories[i])} ${esc(s.name)}：${money(v)}</title></circle>`;
+      });
+    });
+    categories.forEach((cat, i) => {
+      if (categories.length <= 14 || i % Math.ceil(categories.length / 12) === 0) {
+        svg += `<text x="${x(i).toFixed(1)}" y="${height - 22}" text-anchor="middle" font-size="10" fill="#475467">${esc(cat)}</text>`;
+      }
+    });
+    svg += `</svg><div class="legend">` + series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('') + `</div>`;
+    container.innerHTML = svg;
+  }
+
+  function donutChart(container, data) {
+    const total = PCM.sum(data, d => d.value);
+    let angle = -Math.PI / 2;
+    const cx = 130, cy = 130, r = 90, inner = 52;
+    let svg = `<svg class="chart" viewBox="0 0 300 260" role="img">`;
+    if (!total) {
+      svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#eef2f6" /><text x="${cx}" y="${cy + 5}" text-anchor="middle" font-size="14" fill="#64708a">暂无数据</text>`;
+    } else {
+      data.forEach(d => {
+        const a = total ? d.value / total * Math.PI * 2 : 0;
+        const x1 = cx + r * Math.cos(angle), y1 = cy + r * Math.sin(angle);
+        const x2 = cx + r * Math.cos(angle + a), y2 = cy + r * Math.sin(angle + a);
+        const xi2 = cx + inner * Math.cos(angle + a), yi2 = cy + inner * Math.sin(angle + a);
+        const xi1 = cx + inner * Math.cos(angle), yi1 = cy + inner * Math.sin(angle);
+        const large = a > Math.PI ? 1 : 0;
+        svg += `<path d="M${x1.toFixed(1)},${y1.toFixed(1)} A${r},${r} 0 ${large} 1 ${x2.toFixed(1)},${y2.toFixed(1)} L${xi2.toFixed(1)},${yi2.toFixed(1)} A${inner},${inner} 0 ${large} 0 ${xi1.toFixed(1)},${yi1.toFixed(1)} Z" fill="${d.color}"><title>${esc(d.label)}：${money(d.value)}</title></path>`;
+        angle += a;
+      });
+      svg += `<text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="18" font-weight="800" fill="#17213a">${money(total)}</text><text x="${cx}" y="${cy + 18}" text-anchor="middle" font-size="11" fill="#64708a">合同总额</text>`;
+    }
+    svg += `</svg><div class="legend">` + data.map(d => `<span><i style="background:${d.color}"></i>${esc(d.label)} ${money(d.value)}</span>`).join('') + `</div>`;
+    container.innerHTML = svg;
+  }
+
+  function healthChart(container, rows) {
+    const width = 360, rowH = 34, height = Math.max(120, rows.length * rowH + 20);
+    let svg = `<svg class="chart" viewBox="0 0 ${width} ${height}" role="img">`;
+    rows.forEach((r, i) => {
+      const y = 12 + i * rowH;
+      const w = Math.max(2, 210 * r.score / 100);
+      const color = r.score >= 80 ? '#12a67a' : r.score >= 60 ? '#d98014' : '#d92d20';
+      svg += `<text x="0" y="${y + 12}" font-size="11" fill="#475467">${esc(r.name.length > 8 ? r.name.slice(0, 8) + '…' : r.name)}</text>`;
+      svg += `<rect x="120" y="${y}" width="210" height="14" rx="7" fill="#eef2f6" />`;
+      svg += `<rect x="120" y="${y}" width="${w.toFixed(1)}" height="14" rx="7" fill="${color}"><title>${esc(r.name)} 健康度 ${r.score}</title></rect>`;
+      svg += `<text x="345" y="${y + 12}" font-size="11" text-anchor="end" fill="#17213a" font-weight="700">${r.score}</text>`;
+    });
+    svg += `</svg>`;
+    container.innerHTML = svg;
+  }
+
+  function renderDashboardCharts() {
+    const s = PCM.summary(state.data, PCM.todayStr());
+    const cats = state.data.projects.map(p => p.name);
+    const metrics = s.metrics;
+    barChart(el('chartBudget'), cats, [
+      { name: '项目总预算', color: '#98a2b3', data: metrics.map(m => m.totalBudget) },
+      { name: '到期计划支出', color: '#1f5eff', data: metrics.map(m => m.plannedSpend) },
+      { name: '实际支出', color: '#d92d20', data: metrics.map(m => m.actualSpend) }
+    ]);
+    healthChart(el('chartHealth'), state.data.projects.map((p, i) => ({ name: p.name, score: metrics[i].healthScore })));
+    const flow = PCM.monthlyCashflow(state.data.fundRecords);
+    lineChart(el('chartCash'), flow.map(f => f.month), [
+      { name: '计划流入', color: '#12a67a', data: flow.map(f => f.plannedIn) },
+      { name: '实际流入', color: '#08916b', data: flow.map(f => f.actualIn) },
+      { name: '计划流出', color: '#f4a261', data: flow.map(f => f.plannedOut) },
+      { name: '实际流出', color: '#d92d20', data: flow.map(f => f.actualOut) }
+    ]);
+    const groups = {};
+    state.data.contracts.forEach(c => { groups[c.contractType || '其他合同'] = (groups[c.contractType || '其他合同'] || 0) + PCM.num(c.amount); });
+    const palette = ['#1f5eff', '#12a67a', '#d98014', '#9b3fd8', '#e04f9d', '#64708a'];
+    donutChart(el('chartContract'), Object.entries(groups).map(([label, value], i) => ({ label, value, color: palette[i % palette.length] })));
+    el('topAlerts').innerHTML = s.alerts.slice(0, 6).map(alertItem).join('') || '<div class="empty">当前无预警</div>';
+    el('projectSummary').innerHTML = projectSummaryTable(metrics);
+  }
+
+  function alertItem(a) {
+    const map = { high: '高风险', medium: '中风险', low: '提示' };
+    return `<div class="alert-item ${a.level}">
+      <div class="title"><span class="badge ${a.level}">${map[a.level]}</span>${esc(a.title)} · ${esc(a.target || '')}</div>
+      <div class="meta">${esc(a.detail)}</div>
+      <div class="suggest">建议：${esc(a.suggestion)}</div>
+    </div>`;
+  }
+
+  function projectSummaryTable(metrics) {
+    const rows = state.data.projects.map((p, i) => {
+      const m = metrics[i];
+      const cls = m.healthScore >= 80 ? 'good' : m.healthScore >= 60 ? 'warn' : 'bad';
+      return `<tr>
+        <td>${esc(p.name)}</td><td>${esc(p.status)}</td>
+        <td>${money(m.totalBudget)}</td><td>${money(m.plannedSpend)}</td><td>${money(m.actualSpend)}</td>
+        <td class="${m.spendDeviation > 0 ? 'warn' : 'good'}">${pct(m.spendDeviationRate)}</td>
+        <td>${money(m.contractTotal)}</td><td>${m.milestoneDelayed}</td><td><span class="badge ${cls}">${m.healthScore}</span></td>
+      </tr>`;
+    });
+    return `<table><thead><tr><th>项目</th><th>状态</th><th>总预算</th><th>到期计划</th><th>实际支出</th><th>支出偏差</th><th>合同额</th><th>逾期节点</th><th>健康度</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+  }
+
+  function renderProjects() {
+    const q = (el('projectSearch').value || '').toLowerCase();
+    const status = el('projectStatus').value;
+    const list = state.data.projects.filter(p => {
+      const text = `${p.code} ${p.name} ${p.owner} ${p.department}`.toLowerCase();
+      return (!q || text.includes(q)) && (!status || p.status === status);
+    });
+    const today = PCM.todayStr();
+    const rows = list.map(p => {
+      const m = PCM.projectMetrics(p, state.data, today);
+      return `<tr>
+        <td>${esc(p.code)}</td><td><strong>${esc(p.name)}</strong></td><td>${esc(p.owner || '-')}</td><td>${esc(p.department || '-')}</td>
+        <td>${esc(p.startDate || '-')} ~ ${esc(p.endDate || '-')}</td>
+        <td>${money(p.totalBudget)}</td><td>${money(m.plannedSpend)}</td><td>${money(m.actualSpend)}</td>
+        <td>${pct(m.executionRate)}</td>
+        <td><span class="badge ${m.milestoneDelayed ? 'bad' : 'good'}">${m.milestoneDelayed}/${m.milestoneTotal}</span></td>
+        <td><span class="badge ${m.healthScore >= 80 ? 'good' : m.healthScore >= 60 ? 'warn' : 'bad'}">${m.healthScore}</span></td>
+        <td><button class="btn small" data-edit="projects:${esc(p.id)}">编辑</button> <button class="btn small" data-drill="${esc(p.id)}">查看联动</button></td>
+      </tr>`;
+    }).join('');
+    el('projectTable').innerHTML = rows ? `<table><thead><tr><th>编号</th><th>项目</th><th>负责人</th><th>部门</th><th>计划工期</th><th>总预算</th><th>到期计划</th><th>实际支出</th><th>执行率</th><th>逾期节点</th><th>健康度</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">暂无项目</div>';
+  }
+
+  function renderBudget() {
+    const q = (el('budgetSearch').value || '').toLowerCase();
+    const pid = el('budgetProject').value;
+    const list = state.data.budgetItems.filter(b => (!pid || b.projectId === pid) && (!q || `${b.code} ${b.name} ${b.category} ${b.owner}`.toLowerCase().includes(q)));
+    const today = PCM.todayStr();
+    const rows = list.map(b => {
+      const due = b.plannedDate && b.plannedDate <= today;
+      return `<tr>
+        <td>${esc(projectName(b.projectId))}</td><td>${esc(b.code)}</td><td><strong>${esc(b.name)}</strong></td><td>${esc(b.category)}</td>
+        <td>${money(b.plannedAmount)}</td><td>${esc(b.plannedDate || '-')}</td><td>${due ? '<span class="badge warn">应执行</span>' : '<span class="badge neutral">未到期</span>'}</td>
+        <td>${esc(b.owner || '-')}</td><td>${esc(b.note || '')}</td>
+        <td><button class="btn small" data-edit="budgetItems:${esc(b.id)}">编辑</button></td>
+      </tr>`;
+    }).join('');
+    el('budgetTable').innerHTML = rows ? `<table><thead><tr><th>项目</th><th>编号</th><th>预算科目</th><th>类别</th><th>计划金额</th><th>计划日期</th><th>状态</th><th>责任岗位</th><th>备注</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">暂无预算计划</div>';
+  }
+
+  function renderContracts() {
+    const q = (el('contractSearch').value || '').toLowerCase();
+    const pid = el('contractProject').value;
+    const status = el('contractStatus').value;
+    const today = PCM.todayStr();
+    const list = state.data.contracts.filter(c => (!pid || c.projectId === pid) && (!status || c.status === status) && (!q || `${c.contractNo} ${c.name} ${c.counterparty}`.toLowerCase().includes(q)));
+    const rows = list.map(c => {
+      const m = PCM.contractMetrics(c, state.data.fundRecords, today);
+      const pcls = m.progressDeviation > 0.2 ? 'bad' : m.progressDeviation > 0.1 ? 'warn' : 'good';
+      return `<tr>
+        <td>${esc(projectName(c.projectId))}</td><td>${esc(c.contractNo)}</td><td><strong>${esc(c.name)}</strong></td><td>${esc(c.counterparty || '-')}</td>
+        <td>${esc(c.contractType)}</td><td>${money(c.amount)}</td>
+        <td><span class="progress"><i class="${m.progressDeviation > .2 ? 'bad' : m.progressDeviation > .1 ? 'warn' : ''}" style="width:${Math.round(m.progress * 100)}%"></i></span> ${Math.round(m.progress * 100)}%</td>
+        <td>${pct(m.elapsedRate)}</td><td>${money(m.paid)}</td><td>${pct(m.paymentRate)}</td>
+        <td><span class="badge ${pcls}">${pct(m.progressDeviation)}</span></td><td>${esc(c.status)}</td>
+        <td><button class="btn small" data-edit="contracts:${esc(c.id)}">编辑</button></td>
+      </tr>`;
+    }).join('');
+    el('contractTable').innerHTML = rows ? `<table><thead><tr><th>项目</th><th>合同号</th><th>名称</th><th>相对方</th><th>类型</th><th>金额</th><th>完成进度</th><th>时间进度</th><th>已付</th><th>付款率</th><th>进度偏差</th><th>状态</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">暂无合同</div>';
+  }
+
+  function renderMilestones() {
+    const q = (el('milestoneSearch').value || '').toLowerCase();
+    const pid = el('milestoneProject').value;
+    const statusFilter = el('milestoneStatus').value;
+    const today = PCM.todayStr();
+    const list = state.data.milestones.filter(m => (!pid || m.projectId === pid) && (!q || `${m.name} ${m.owner} ${m.deliverable}`.toLowerCase().includes(q)));
+    const rows = list.map(m => {
+      const st = PCM.milestoneStatus(m, today);
+      if (statusFilter && st.status !== statusFilter) return '';
+      const cls = st.status === '已逾期' ? 'bad' : st.status === '有风险' ? 'warn' : st.status === '已完成' ? 'good' : 'neutral';
+      return `<tr>
+        <td>${esc(projectName(m.projectId))}</td><td>${esc(contractLabel(m.contractId))}</td><td><strong>${esc(m.name)}</strong></td>
+        <td>${esc(m.baselineDate)}</td><td>${esc(m.forecastDate || '-')}</td><td>${esc(m.actualDate || '-')}</td>
+        <td><span class="badge ${cls}">${st.status}</span></td>
+        <td>${st.overdueDays ? `<span class="badge bad">${st.overdueDays} 天</span>` : '-'}</td>
+        <td>${st.forecastDelayDays ? `<span class="badge warn">${st.forecastDelayDays} 天</span>` : '-'}</td>
+        <td>${esc(m.owner || '-')}</td><td>${esc(m.deliverable || '-')}</td>
+        <td><button class="btn small" data-edit="milestones:${esc(m.id)}">编辑</button></td>
+      </tr>`;
+    }).join('');
+    el('milestoneTable').innerHTML = rows ? `<table><thead><tr><th>项目</th><th>合同</th><th>里程碑</th><th>基准</th><th>预测</th><th>实际</th><th>状态</th><th>逾期</th><th>预计延期</th><th>责任人</th><th>交付物</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">暂无里程碑</div>';
+  }
+
+  function renderFunds() {
+    const records = state.data.fundRecords;
+    const flow = PCM.monthlyCashflow(records);
+    const now = PCM.todayStr();
+    const passed = flow.filter(f => f.month <= now.slice(0, 7));
+    const plannedIn = PCM.sum(passed, f => f.plannedIn), actualIn = PCM.sum(passed, f => f.actualIn);
+    const plannedOut = PCM.sum(passed, f => f.plannedOut), actualOut = PCM.sum(passed, f => f.actualOut);
+    const cards = [
+      { label: '计划流入（累计已到期）', value: money(plannedIn), cls: '' },
+      { label: '实际流入', value: money(actualIn), cls: actualIn < plannedIn ? 'warn' : 'good' },
+      { label: '计划流出', value: money(plannedOut), cls: '' },
+      { label: '实际流出', value: money(actualOut), cls: actualOut > plannedOut ? 'warn' : 'good' },
+      { label: '累计结余', value: money(actualIn - actualOut), cls: actualIn - actualOut < 0 ? 'bad' : 'good' },
+      { label: '回款偏差率', value: pct(plannedIn ? (actualIn - plannedIn) / plannedIn : 0), cls: actualIn < plannedIn ? 'bad' : 'good' }
+    ];
+    el('fundKpis').innerHTML = cards.map(c => `<div class="kpi ${c.cls}"><div class="label">${c.label}</div><div class="value">${c.value}</div></div>`).join('');
+    lineChart(el('fundChart'), flow.map(f => f.month), [
+      { name: '计划流入', color: '#12a67a', data: flow.map(f => f.plannedIn) },
+      { name: '实际流入', color: '#08916b', data: flow.map(f => f.actualIn) },
+      { name: '计划流出', color: '#f4a261', data: flow.map(f => f.plannedOut) },
+      { name: '实际流出', color: '#d92d20', data: flow.map(f => f.actualOut) }
+    ]);
+    const q = (el('fundSearch').value || '').toLowerCase();
+    const pid = el('fundProject').value, dir = el('fundDirection').value, type = el('fundType').value;
+    const list = records.filter(r => (!pid || r.projectId === pid) && (!dir || r.direction === dir) && (!type || r.recordType === type) && (!q || `${r.note} ${contractLabel(r.contractId)}`.toLowerCase().includes(q)))
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    const rows = list.map(r => `<tr>
+      <td>${esc(r.date)}</td><td>${esc(projectName(r.projectId))}</td><td>${esc(contractLabel(r.contractId))}</td>
+      <td>${r.direction === 'in' ? '<span class="badge good">流入</span>' : '<span class="badge bad">流出</span>'}</td>
+      <td>${r.recordType === 'plan' ? '<span class="badge neutral">计划</span>' : '<span class="badge warn">实际</span>'}</td>
+      <td>${money(r.amount)}</td><td>${esc(r.note || '')}</td>
+      <td><button class="btn small" data-edit="fundRecords:${esc(r.id)}">编辑</button></td></tr>`).join('');
+    el('fundTable').innerHTML = rows ? `<table><thead><tr><th>日期</th><th>项目</th><th>合同</th><th>方向</th><th>类型</th><th>金额</th><th>备注</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">暂无资金记录</div>';
+  }
+
+  function renderAlerts() {
+    const s = PCM.summary(state.data, PCM.todayStr());
+    const q = (el('alertSearch').value || '').toLowerCase();
+    const level = el('alertLevel').value;
+    const list = s.alerts.filter(a => (!level || a.level === level) && (!q || `${a.title} ${a.target} ${a.detail} ${a.suggestion}`.toLowerCase().includes(q)));
+    const cards = [
+      { label: '高风险预警', value: s.highAlerts, cls: s.highAlerts ? 'bad' : 'good' },
+      { label: '中风险预警', value: s.mediumAlerts, cls: s.mediumAlerts ? 'warn' : 'good' },
+      { label: '提示类预警', value: s.lowAlerts, cls: '' }
+    ];
+    el('alertKpis').innerHTML = cards.map(c => `<div class="kpi ${c.cls}"><div class="label">${c.label}</div><div class="value">${c.value}</div></div>`).join('');
+    el('alertList').innerHTML = list.map(alertItem).join('') || '<div class="empty">当前无预警</div>';
+  }
+
+  function renderSettings() {
+    const st = state.data.settings;
+    el('setOrgName').value = st.orgName || '';
+    el('setDisplayUnit').value = st.displayUnit || 'wan';
+    el('ruleList').innerHTML = state.data.rules.map(r => `
+      <div class="rule-row">
+        <div><strong>${esc(r.name)}</strong><div class="hint">${esc(r.description || '')}</div></div>
+        <label class="switch"><input type="checkbox" data-rule="${esc(r.id)}" ${r.enabled ? 'checked' : ''}/>启用</label>
+        <input type="number" step="0.01" value="${PCM.num(r.threshold)}" data-rule-th="${esc(r.id)}" />
+        <div class="hint">${esc(r.unit || '')}</div>
+      </div>`).join('');
+  }
+
+  function openModal(entity, id) {
+    const config = entityConfig[entity];
+    const list = state.data[entity];
+    const item = id ? list.find(x => x.id === id) : null;
+    state.editing = { entity, id: item ? item.id : null };
+    const values = item || Object.assign({ id: uid() }, config.defaults || {});
+    el('modalTitle').textContent = `${item ? '编辑' : '新增'}${config.title}`;
+    el('modalDelete').style.display = item ? '' : 'none';
+    el('modalFields').innerHTML = config.fields.map(f => {
+      const value = values[f.key] == null ? '' : values[f.key];
+      let input;
+      if (f.type === 'select') {
+        input = `<select data-field="${f.key}">` + f.options.map(o => {
+          const v = typeof o === 'string' ? o : o.value, label = typeof o === 'string' ? o : o.label;
+          return `<option value="${esc(v)}" ${String(value) === String(v) ? 'selected' : ''}>${esc(label)}</option>`;
+        }).join('') + `</select>`;
+      } else if (f.type === 'project') {
+        input = `<select data-field="${f.key}"><option value="">请选择项目</option>${projectOptions(value)}</select>`;
+      } else if (f.type === 'contract') {
+        input = `<select data-field="${f.key}">${contractOptions(value)}</select>`;
+      } else if (f.type === 'textarea') {
+        input = `<textarea data-field="${f.key}">${esc(value)}</textarea>`;
+      } else {
+        input = `<input data-field="${f.key}" type="${f.type || 'text'}" value="${esc(value)}" ${f.step ? `step="${f.step}"` : ''} ${f.min != null ? `min="${f.min}"` : ''} ${f.max != null ? `max="${f.max}"` : ''} />`;
+      }
+      return `<div class="field ${f.full ? 'full' : ''}"><label>${esc(f.label)}${f.required ? ' *' : ''}</label>${input}</div>`;
+    }).join('');
+    el('modalBackdrop').classList.add('show');
+  }
+
+  function closeModal() { el('modalBackdrop').classList.remove('show'); state.editing = null; }
+
+  function saveModal() {
+    if (!state.editing) return;
+    const { entity, id } = state.editing;
+    const config = entityConfig[entity];
+    const inputs = Array.from(document.querySelectorAll('#modalFields [data-field]'));
+    const values = { id: id || uid() };
+    let valid = true;
+    inputs.forEach(input => {
+      const field = config.fields.find(f => f.key === input.dataset.field);
+      let value = input.value;
+      if (field.type === 'number') value = PCM.num(value);
+      if (field.required && (value === '' || (field.type === 'number' && !isFinite(value)))) valid = false;
+      values[field.key] = value;
+    });
+    if (!valid) { toast('请填写必填字段'); return; }
+    const list = state.data[entity];
+    const index = list.findIndex(x => x.id === values.id);
+    if (index >= 0) list[index] = Object.assign({}, list[index], values);
+    else list.push(values);
+    save(); closeModal(); renderAll(); toast('保存成功，指标与预警已动态刷新');
+  }
+
+  function deleteModal() {
+    if (!state.editing || !state.editing.id) return;
+    const { entity, id } = state.editing;
+    state.data[entity] = state.data[entity].filter(x => x.id !== id);
+    if (entity === 'projects') {
+      ['budgetItems', 'contracts', 'milestones', 'fundRecords'].forEach(k => {
+        state.data[k] = state.data[k].filter(x => x.projectId !== id);
+      });
+    }
+    if (entity === 'contracts') {
+      state.data.milestones.forEach(m => { if (m.contractId === id) m.contractId = ''; });
+      state.data.fundRecords.forEach(r => { if (r.contractId === id) r.contractId = ''; });
+    }
+    save(); closeModal(); renderAll(); toast('已删除，并同步清理关联关系');
+  }
+
+  function exportData() {
+    const blob = new Blob([JSON.stringify(state.data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `项目管控数据_${PCM.todayStr()}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  function importData(file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        state.data = normalize(JSON.parse(String(reader.result)));
+        save(); renderAll(); toast('导入成功');
+      } catch (e) { toast('导入失败：JSON 格式不正确'); }
+    };
+    reader.readAsText(file, 'utf-8');
+  }
+
+  function switchView(view) {
+    state.view = view;
+    document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+    document.querySelectorAll('.section').forEach(s => s.classList.toggle('show', s.id === `view-${view}`));
+    const titles = {
+      dashboard: ['总览驾驶舱', '动态分析项目计划、预算、合同、里程碑与资金执行情况'],
+      projects: ['项目管理', '项目主数据、预算执行、合同与里程碑联动汇总'],
+      budget: ['计划预算', '预算科目分解、计划支出日期与执行到期状态'],
+      contracts: ['合同管理', '合同签订、执行进度、付款与预算占用联动分析'],
+      milestones: ['里程碑管理', '基准、预测与实际完成偏差跟踪'],
+      funds: ['资金计划管理', '流入流出计划、实际执行、累计结余与缺口预警'],
+      alerts: ['预警中心', '异常与执行偏差提前预警，附处置建议'],
+      settings: ['阈值设置', '按企业管理要求调整预警规则和阈值']
+    };
+    el('pageTitle').textContent = titles[view][0];
+    el('pageSub').textContent = titles[view][1];
+    renderView();
+  }
+
+  function renderView() {
+    renderProjectFilters();
+    if (state.view === 'dashboard') { renderKpis(); renderDashboardCharts(); }
+    if (state.view === 'projects') renderProjects();
+    if (state.view === 'budget') renderBudget();
+    if (state.view === 'contracts') renderContracts();
+    if (state.view === 'milestones') renderMilestones();
+    if (state.view === 'funds') renderFunds();
+    if (state.view === 'alerts') renderAlerts();
+    if (state.view === 'settings') renderSettings();
+  }
+
+  function renderAll() { renderProjectFilters(); renderView(); }
+
+  function bind() {
+    document.querySelectorAll('#nav button').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.view)));
+    document.querySelectorAll('[data-new]').forEach(btn => btn.addEventListener('click', () => openModal(btn.dataset.new, null)));
+    document.addEventListener('click', e => {
+      const edit = e.target.closest('[data-edit]');
+      if (edit) { const parts = edit.dataset.edit.split(':'); openModal(parts[0], parts[1]); }
+      const drill = e.target.closest('[data-drill]');
+      if (drill) {
+        const pid = drill.dataset.drill;
+        switchView('budget');
+        el('budgetProject').value = pid;
+        renderBudget();
+        toast('已按项目过滤预算计划，可继续查看合同/里程碑/资金联动');
+      }
+    });
+    ['projectSearch', 'projectStatus'].forEach(id => el(id).addEventListener('input', renderProjects));
+    ['budgetSearch', 'budgetProject'].forEach(id => el(id).addEventListener('input', renderBudget));
+    ['contractSearch', 'contractProject', 'contractStatus'].forEach(id => el(id).addEventListener('input', renderContracts));
+    ['milestoneSearch', 'milestoneProject', 'milestoneStatus'].forEach(id => el(id).addEventListener('input', renderMilestones));
+    ['fundSearch', 'fundProject', 'fundDirection', 'fundType'].forEach(id => el(id).addEventListener('input', renderFunds));
+    ['alertSearch', 'alertLevel'].forEach(id => el(id).addEventListener('input', renderAlerts));
+    el('modalClose').addEventListener('click', closeModal);
+    el('modalCancel').addEventListener('click', closeModal);
+    el('modalSave').addEventListener('click', saveModal);
+    el('modalDelete').addEventListener('click', deleteModal);
+    el('modalBackdrop').addEventListener('click', e => { if (e.target === el('modalBackdrop')) closeModal(); });
+    el('btnExport').addEventListener('click', exportData);
+    el('btnExport2').addEventListener('click', exportData);
+    el('btnImport').addEventListener('click', () => el('fileImport').click());
+    el('fileImport').addEventListener('change', e => { if (e.target.files[0]) importData(e.target.files[0]); e.target.value = ''; });
+    el('btnSample').addEventListener('click', () => {
+      state.data = normalize(clone(window.PCM_SAMPLE_DATA));
+      save(); renderAll(); toast('已载入演示数据');
+    });
+    el('btnClear').addEventListener('click', () => {
+      if (!confirm('确定清空全部业务数据？')) return;
+      state.data = PCM.emptyData();
+      save(); renderAll(); toast('已清空');
+    });
+    el('btnSaveSettings').addEventListener('click', () => {
+      state.data.settings.orgName = el('setOrgName').value;
+      state.data.settings.displayUnit = el('setDisplayUnit').value;
+      state.data.rules.forEach(r => {
+        const enabledInput = document.querySelector(`[data-rule="${r.id}"]`);
+        const thInput = document.querySelector(`[data-rule-th="${r.id}"]`);
+        if (enabledInput) r.enabled = enabledInput.checked;
+        if (thInput) r.threshold = PCM.num(thInput.value);
+      });
+      save(); renderAll(); toast('设置已保存，预警已按新阈值刷新');
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+  }
+
+  function init() {
+    state.data = load();
+    bind();
+    renderAll();
+    const s = PCM.summary(state.data, PCM.todayStr());
+    if (s.highAlerts) toast(`发现 ${s.highAlerts} 条高风险预警，请查看预警中心`);
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();

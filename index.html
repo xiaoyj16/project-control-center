@@ -1,0 +1,201 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>项目计划·合同·资金一体化管控平台</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <h1>项目一体化管控</h1>
+      <p>计划 / 合同 / 里程碑 / 资金</p>
+    </div>
+    <nav class="nav" id="nav">
+      <button data-view="dashboard" class="active">📊 总览驾驶舱</button>
+      <button data-view="projects">📁 项目管理</button>
+      <button data-view="budget">🧮 计划预算</button>
+      <button data-view="contracts">📄 合同管理</button>
+      <button data-view="milestones">🚩 里程碑</button>
+      <button data-view="funds">💰 资金计划</button>
+      <button data-view="alerts">🔔 预警中心</button>
+      <button data-view="settings">⚙️ 阈值设置</button>
+      <div class="spacer"></div>
+      <div class="version">v1.0 · 本地离线版</div>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h2 id="pageTitle">总览驾驶舱</h2>
+        <div class="sub" id="pageSub">动态分析项目计划、预算、合同、里程碑与资金执行情况</div>
+      </div>
+      <div class="actions">
+        <button class="btn" id="btnImport">导入数据</button>
+        <input type="file" id="fileImport" accept="application/json" hidden />
+        <button class="btn" id="btnExport">导出数据</button>
+        <button class="btn primary" id="btnSample">载入演示数据</button>
+      </div>
+    </header>
+
+    <div class="content">
+      <section class="section show" id="view-dashboard">
+        <div class="grid kpis" id="kpiGrid"></div>
+        <div class="grid cards">
+          <div class="card">
+            <h3>各项目预算计划 vs 实际执行</h3>
+            <div id="chartBudget"></div>
+          </div>
+          <div class="card">
+            <h3>项目健康度排名</h3>
+            <div id="chartHealth"></div>
+          </div>
+        </div>
+        <div class="grid cards">
+          <div class="card">
+            <h3>月度资金计划与执行（流入 / 流出）</h3>
+            <div id="chartCash"></div>
+          </div>
+          <div class="card">
+            <h3>合同执行结构</h3>
+            <div id="chartContract"></div>
+          </div>
+        </div>
+        <div class="grid two-col">
+          <div class="card">
+            <h3>重点预警 <span class="hint">按严重程度排序</span></h3>
+            <div class="alert-list" id="topAlerts"></div>
+          </div>
+          <div class="card">
+            <h3>项目联动执行摘要</h3>
+            <div class="table-wrap" id="projectSummary"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="view-projects">
+        <div class="card">
+          <div class="toolbar">
+            <input class="grow" id="projectSearch" placeholder="搜索项目编号 / 名称 / 负责人" />
+            <select id="projectStatus"><option value="">全部状态</option><option>立项</option><option>在建</option><option>执行中</option><option>已完工</option><option>暂停</option></select>
+            <button class="btn primary" data-new="projects">新增项目</button>
+          </div>
+          <div class="table-wrap" id="projectTable"></div>
+        </div>
+      </section>
+
+      <section class="section" id="view-budget">
+        <div class="card">
+          <div class="toolbar">
+            <input class="grow" id="budgetSearch" placeholder="搜索预算编码 / 名称 / 科目" />
+            <select id="budgetProject" class="project-filter"></select>
+            <button class="btn primary" data-new="budgetItems">新增预算计划</button>
+          </div>
+          <div class="table-wrap" id="budgetTable"></div>
+        </div>
+      </section>
+
+      <section class="section" id="view-contracts">
+        <div class="card">
+          <div class="toolbar">
+            <input class="grow" id="contractSearch" placeholder="搜索合同编号 / 名称 / 相对方" />
+            <select id="contractProject" class="project-filter"></select>
+            <select id="contractStatus"><option value="">全部状态</option><option>待签订</option><option>执行中</option><option>已完结</option><option>已中止</option></select>
+            <button class="btn primary" data-new="contracts">新增合同</button>
+          </div>
+          <div class="table-wrap" id="contractTable"></div>
+        </div>
+      </section>
+
+      <section class="section" id="view-milestones">
+        <div class="card">
+          <div class="toolbar">
+            <input class="grow" id="milestoneSearch" placeholder="搜索里程碑 / 负责人 / 交付物" />
+            <select id="milestoneProject" class="project-filter"></select>
+            <select id="milestoneStatus"><option value="">全部状态</option><option>进行中</option><option>有风险</option><option>已逾期</option><option>已完成</option></select>
+            <button class="btn primary" data-new="milestones">新增里程碑</button>
+          </div>
+          <div class="table-wrap" id="milestoneTable"></div>
+        </div>
+      </section>
+
+      <section class="section" id="view-funds">
+        <div class="grid kpis" id="fundKpis"></div>
+        <div class="card">
+          <h3>月度资金计划 / 实际与累计结余</h3>
+          <div id="fundChart"></div>
+        </div>
+        <div class="card">
+          <div class="toolbar">
+            <input class="grow" id="fundSearch" placeholder="搜索备注 / 合同编号" />
+            <select id="fundProject" class="project-filter"></select>
+            <select id="fundDirection"><option value="">全部方向</option><option value="in">流入</option><option value="out">流出</option></select>
+            <select id="fundType"><option value="">计划+实际</option><option value="plan">计划</option><option value="actual">实际</option></select>
+            <button class="btn primary" data-new="fundRecords">新增资金记录</button>
+          </div>
+          <div class="table-wrap" id="fundTable"></div>
+        </div>
+      </section>
+
+      <section class="section" id="view-alerts">
+        <div class="grid three-col" id="alertKpis"></div>
+        <div class="card">
+          <div class="toolbar">
+            <input class="grow" id="alertSearch" placeholder="搜索预警对象 / 内容 / 建议" />
+            <select id="alertLevel"><option value="">全部级别</option><option value="high">高风险</option><option value="medium">中风险</option><option value="low">提示</option></select>
+          </div>
+          <div class="alert-list" id="alertList"></div>
+        </div>
+      </section>
+
+      <section class="section" id="view-settings">
+        <div class="card">
+          <h3>组织显示设置</h3>
+          <div class="grid two-col">
+            <div class="field"><label>组织名称</label><input id="setOrgName" /></div>
+            <div class="field"><label>金额显示单位</label><select id="setDisplayUnit"><option value="wan">万元</option><option value="yuan">元</option></select></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>预警规则与阈值</h3>
+          <div id="ruleList"></div>
+        </div>
+        <div class="card">
+          <h3>数据管理</h3>
+          <div class="actions">
+            <button class="btn primary" id="btnSaveSettings">保存设置</button>
+            <button class="btn" id="btnExport2">导出 JSON 备份</button>
+            <button class="btn danger" id="btnClear">清空业务数据</button>
+          </div>
+          <p class="hint">数据保存在浏览器 localStorage。导出 JSON 可用于备份、迁移和评审留痕。</p>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal" role="dialog" aria-modal="true">
+    <header>
+      <h3 id="modalTitle">编辑</h3>
+      <button class="btn small" id="modalClose">关闭</button>
+    </header>
+    <form id="modalForm"><div class="body" id="modalFields"></div></form>
+    <footer>
+      <button class="btn danger" id="modalDelete">删除</button>
+      <button class="btn" id="modalCancel">取消</button>
+      <button class="btn primary" id="modalSave">保存</button>
+    </footer>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="core.js"></script>
+<script src="sample-data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
