@@ -23,7 +23,7 @@
       <button data-view="alerts">🔔 预警中心</button>
       <button data-view="settings">⚙️ 阈值设置</button>
       <div class="spacer"></div>
-      <div class="version">v1.0 · 本地离线版</div>
+      <div class="version">v2.0 · BI Edition</div>
     </nav>
   </aside>
 
@@ -34,43 +34,135 @@
         <div class="sub" id="pageSub">动态分析项目计划、预算、合同、里程碑与资金执行情况</div>
       </div>
       <div class="actions">
-        <button class="btn" id="btnImport">导入数据</button>
+        <button class="btn" id="btnImport">导入</button>
         <input type="file" id="fileImport" accept="application/json" hidden />
-        <button class="btn" id="btnExport">导出数据</button>
-        <button class="btn primary" id="btnSample">载入演示数据</button>
+        <button class="btn" id="btnExport">导出</button>
+        <button class="btn primary" id="btnSample">演示数据</button>
       </div>
     </header>
 
     <div class="content">
       <section class="section show" id="view-dashboard">
+        <div class="card analysis-bar">
+          <div class="analysis-title">
+            <span class="pulse"></span>
+            <div>
+              <strong>动态经营视角</strong>
+              <small>切换分析日期与项目范围，全部指标、图表和预警即时联动</small>
+            </div>
+          </div>
+          <div class="analysis-controls">
+            <label class="control">
+              <span>分析日期</span>
+              <input type="date" id="asOfDate" />
+            </label>
+            <label class="control">
+              <span>分析范围</span>
+              <select id="dashboardProject" class="project-filter"></select>
+            </label>
+            <button class="btn ghost" id="btnToday">回到今天</button>
+            <button class="btn ghost" id="btnAllProjects">全部项目</button>
+            <button class="btn primary" id="btnRefreshAnalysis">刷新分析</button>
+          </div>
+        </div>
+        <div class="insight-strip" id="insightStrip"></div>
         <div class="grid kpis" id="kpiGrid"></div>
-        <div class="grid cards">
-          <div class="card">
-            <h3>各项目预算计划 vs 实际执行</h3>
+
+        <div class="grid bi-grid">
+          <div class="card chart-card span-2">
+            <div class="card-head">
+              <div><h3>预算计划 vs 实际执行</h3><p>总预算、到期计划支出与实际支出对比，识别执行偏差</p></div>
+              <span class="chip">核心指标</span>
+            </div>
             <div id="chartBudget"></div>
           </div>
-          <div class="card">
-            <h3>项目健康度排名</h3>
-            <div id="chartHealth"></div>
+          <div class="card chart-card">
+            <div class="card-head">
+              <div><h3>组合健康度</h3><p>预算、进度、合同、资金综合评分</p></div>
+              <span class="chip good">动态评分</span>
+            </div>
+            <div id="chartGauge"></div>
           </div>
         </div>
-        <div class="grid cards">
-          <div class="card">
-            <h3>月度资金计划与执行（流入 / 流出）</h3>
+
+        <div class="grid bi-grid">
+          <div class="card chart-card">
+            <div class="card-head">
+              <div><h3>项目风险画像</h3><p>多维度雷达识别薄弱环节</p></div>
+              <span class="chip">雷达分析</span>
+            </div>
+            <div id="chartRadar"></div>
+          </div>
+          <div class="card chart-card">
+            <div class="card-head">
+              <div><h3>月度资金计划与执行</h3><p>流入、流出计划与实际逐月对比</p></div>
+              <span class="chip">现金流</span>
+            </div>
             <div id="chartCash"></div>
           </div>
-          <div class="card">
-            <h3>合同执行结构</h3>
-            <div id="chartContract"></div>
+          <div class="card chart-card">
+            <div class="card-head">
+              <div><h3>累计资金曲线</h3><p>计划/实际流入流出累计趋势</p></div>
+              <span class="chip">趋势</span>
+            </div>
+            <div id="chartCumulative"></div>
           </div>
         </div>
+
+        <div class="grid bi-grid">
+          <div class="card chart-card">
+            <div class="card-head">
+              <div><h3>项目健康度排名</h3><p>低于 80 分需重点关注</p></div>
+              <span class="chip">排名</span>
+            </div>
+            <div id="chartHealth"></div>
+          </div>
+          <div class="card chart-card">
+            <div class="card-head">
+              <div><h3>合同类型结构</h3><p>合同金额构成与集中度</p></div>
+              <span class="chip">结构</span>
+            </div>
+            <div id="chartContract"></div>
+          </div>
+          <div class="card chart-card">
+            <div class="card-head">
+              <div><h3>预算科目构成</h3><p>面积代表预算金额，颜色代表类别</p></div>
+              <span class="chip">预算结构</span>
+            </div>
+            <div id="chartBudgetMix"></div>
+          </div>
+        </div>
+
+        <div class="grid bi-grid">
+          <div class="card chart-card span-2">
+            <div class="card-head">
+              <div><h3>里程碑风险热力图</h3><p>按项目与月份透视逾期、风险与临期密度</p></div>
+              <span class="chip warn">提前预警</span>
+            </div>
+            <div id="chartMilestoneHeatmap"></div>
+          </div>
+          <div class="card chart-card">
+            <div class="card-head">
+              <div><h3>项目支出偏差瀑布图</h3><p>从计划支出到实际支出的变化</p></div>
+              <span class="chip">偏差归因</span>
+            </div>
+            <div id="chartWaterfall"></div>
+          </div>
+        </div>
+
         <div class="grid two-col">
-          <div class="card">
-            <h3>重点预警 <span class="hint">按严重程度排序</span></h3>
+          <div class="card chart-card">
+            <div class="card-head">
+              <div><h3>重点预警</h3><p>按严重程度自动排序</p></div>
+              <span class="chip danger">优先处置</span>
+            </div>
             <div class="alert-list" id="topAlerts"></div>
           </div>
-          <div class="card">
-            <h3>项目联动执行摘要</h3>
+          <div class="card chart-card">
+            <div class="card-head">
+              <div><h3>项目联动执行摘要</h3><p>预算、合同、里程碑与资金一屏穿透</p></div>
+              <span class="chip">联动表</span>
+            </div>
             <div class="table-wrap" id="projectSummary"></div>
           </div>
         </div>

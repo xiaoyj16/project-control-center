@@ -2,7 +2,7 @@
   'use strict';
   const PCM = window.PCM;
   const KEY = 'pcm_data_v1';
-  const state = { view: 'dashboard', editing: null, filters: {} };
+  const state = { view: 'dashboard', editing: null, filters: {}, asOfDate: null, dashboardProject: '' };
 
   const entityConfig = {
     projects: {
@@ -124,83 +124,133 @@
     });
   }
 
+  function effectiveToday() { return state.asOfDate || PCM.todayStr(); }
+
+  function scopedData() {
+    if (!state.dashboardProject) return state.data;
+    const pid = state.dashboardProject;
+    return Object.assign({}, state.data, {
+      projects: state.data.projects.filter(p => p.id === pid),
+      budgetItems: state.data.budgetItems.filter(x => x.projectId === pid),
+      contracts: state.data.contracts.filter(x => x.projectId === pid),
+      milestones: state.data.milestones.filter(x => x.projectId === pid),
+      fundRecords: state.data.fundRecords.filter(x => x.projectId === pid)
+    });
+  }
+
+  function sparkline(values, color) {
+    const nums = values.map(PCM.num);
+    if (nums.length < 2) return '';
+    const max = Math.max(...nums), min = Math.min(...nums);
+    const span = max - min || 1;
+    const pts = nums.map((v, i) => `${(i / (nums.length - 1) * 100).toFixed(1)},${(25 - (v - min) / span * 20).toFixed(1)}`).join(' ');
+    const area = `0,28 ${pts} 100,28`;
+    return `<svg class="spark" viewBox="0 0 100 28" preserveAspectRatio="none"><defs><linearGradient id="spark${color.replace('#','')}" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="${color}" stop-opacity=".28"/><stop offset="100%" stop-color="${color}" stop-opacity="0"/></linearGradient></defs><polygon points="${area}" fill="url(#spark${color.replace('#','')})" /><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" /></svg>`;
+  }
+
   function renderKpis() {
-    const s = PCM.summary(state.data, PCM.todayStr());
+    const data = scopedData();
+    const s = PCM.summary(data, effectiveToday());
+    const flow = PCM.monthlyCashflow(data.fundRecords).filter(f => f.month <= effectiveToday().slice(0, 7));
+    const actualOutTrend = flow.map(f => f.actualOut);
+    const actualInTrend = flow.map(f => f.actualIn);
+    const executionRate = s.totalBudget ? s.actualSpend / s.totalBudget : 0;
+    const spendRate = s.plannedSpend ? (s.actualSpend - s.plannedSpend) / s.plannedSpend : 0;
     const cards = [
-      { label: '项目总数 / 在建', value: `${s.projectTotal} / ${s.activeProjects}`, foot: `高风险预警 ${s.highAlerts} 条`, cls: s.highAlerts ? 'bad' : 'good' },
-      { label: '项目总预算', value: money(s.totalBudget), foot: `计划支出 ${money(s.plannedSpend)}`, cls: '' },
-      { label: '实际支出', value: money(s.actualSpend), foot: `预算执行率 ${pct(s.totalBudget ? s.actualSpend / s.totalBudget : 0)}`, cls: s.actualSpend > s.totalBudget ? 'bad' : 'good' },
-      { label: '支出偏差', value: money(s.actualSpend - s.plannedSpend), foot: `偏差率 ${pct(s.plannedSpend ? (s.actualSpend - s.plannedSpend) / s.plannedSpend : 0)}`, cls: s.actualSpend > s.plannedSpend ? 'warn' : 'good' },
-      { label: '合同总额 / 已付', value: `${money(s.contractTotal)} / ${money(s.paid)}`, foot: `合同付款率 ${pct(s.contractTotal ? s.paid / s.contractTotal : 0)}`, cls: '' },
-      { label: '逾期里程碑', value: `${s.milestoneDelayed} / ${s.milestoneTotal}`, foot: `有风险 ${s.milestoneRisk} 个`, cls: s.milestoneDelayed ? 'bad' : 'good' },
-      { label: '累计资金结余', value: money(s.cashBalance), foot: `实际流入 ${money(s.actualIn)}`, cls: s.cashBalance < 0 ? 'bad' : 'good' },
-      { label: '预警合计', value: `${s.alerts.length}`, foot: `高 ${s.highAlerts} / 中 ${s.mediumAlerts} / 低 ${s.lowAlerts}`, cls: s.highAlerts ? 'bad' : s.mediumAlerts ? 'warn' : 'good' }
+      { label: '项目组合', value: `${s.projectTotal}`, foot: `在建 / 执行中 ${s.activeProjects} 个`, cls: '', icon: '📁', spark: null },
+      { label: '总预算', value: money(s.totalBudget), foot: `到期计划支出 ${money(s.plannedSpend)}`, cls: '', icon: '🧮', spark: null },
+      { label: '实际支出', value: money(s.actualSpend), foot: `预算执行率 ${pct(executionRate)}`, cls: executionRate > 1 ? 'bad' : executionRate > .85 ? 'warn' : 'good', icon: '💸', spark: actualOutTrend, color: '#ef4444' },
+      { label: '支出偏差', value: money(s.actualSpend - s.plannedSpend), foot: `偏差率 ${pct(spendRate)}`, cls: spendRate > .15 ? 'bad' : spendRate > .05 ? 'warn' : 'good', icon: '⚠️' },
+      { label: '合同承诺', value: money(s.contractTotal), foot: `已付 ${money(s.paid)} · 付款率 ${pct(s.contractTotal ? s.paid / s.contractTotal : 0)}`, cls: '', icon: '📄' },
+      { label: '里程碑风险', value: `${s.milestoneDelayed}`, foot: `总数 ${s.milestoneTotal} · 有风险 ${s.milestoneRisk}`, cls: s.milestoneDelayed ? 'bad' : s.milestoneRisk ? 'warn' : 'good', icon: '🚩' },
+      { label: '资金结余', value: money(s.cashBalance), foot: `实际流入 ${money(s.actualIn)}`, cls: s.cashBalance < 0 ? 'bad' : 'good', icon: '💰', spark: actualInTrend, color: '#10b981' },
+      { label: '预警等级', value: `${s.highAlerts}/${s.mediumAlerts}/${s.lowAlerts}`, foot: '高风险 / 中风险 / 提示', cls: s.highAlerts ? 'bad' : s.mediumAlerts ? 'warn' : 'good', icon: '🔔' }
     ];
-    el('kpiGrid').innerHTML = cards.map(c => `<div class="kpi ${c.cls}"><div class="label">${esc(c.label)}</div><div class="value">${esc(c.value)}</div><div class="foot">${esc(c.foot)}</div></div>`).join('');
+    el('kpiGrid').innerHTML = cards.map(c => `<div class="kpi ${c.cls}">
+      <div class="icon">${c.icon}</div>
+      <div class="label">${esc(c.label)}</div>
+      <div class="value">${esc(c.value)}</div>
+      <div class="foot">${esc(c.foot)}</div>
+      ${c.spark && c.spark.length > 1 ? sparkline(c.spark, c.color || '#1668ff') : ''}
+    </div>`).join('');
+  }
+
+  function renderInsights() {
+    const data = scopedData();
+    const s = PCM.summary(data, effectiveToday());
+    const avgHealth = s.metrics.length ? Math.round(PCM.sum(s.metrics, m => m.healthScore) / s.metrics.length) : 0;
+    const spendRate = s.plannedSpend ? (s.actualSpend - s.plannedSpend) / s.plannedSpend : 0;
+    const items = [
+      { title: `组合健康度 ${avgHealth}`, text: avgHealth >= 80 ? '整体受控，可关注低分项目的过程改进。' : '整体风险偏高，建议优先处置高风险预警。', cls: avgHealth >= 80 ? 'green' : avgHealth >= 60 ? 'amber' : 'red' },
+      { title: `支出偏差 ${pct(spendRate)}`, text: spendRate > 0 ? '实际支出快于计划，需核查变更与超支责任。' : '实际支出慢于计划，需评估里程碑与履约影响。', cls: Math.abs(spendRate) > .15 ? 'red' : 'green' },
+      { title: `逾期节点 ${s.milestoneDelayed}`, text: s.milestoneDelayed ? '已有节点逾期，建议锁定阻塞原因和责任方。' : '当前无逾期节点，继续保持交付节奏。', cls: s.milestoneDelayed ? 'red' : 'green' },
+      { title: `资金结余 ${money(s.cashBalance)}`, text: s.cashBalance < 0 ? '存在资金缺口，需调整回款或付款节奏。' : '现金流为正，可支撑当前执行计划。', cls: s.cashBalance < 0 ? 'red' : 'green' }
+    ];
+    el('insightStrip').innerHTML = items.map(x => `<div class="insight ${x.cls}"><strong>${esc(x.title)}</strong>${esc(x.text)}</div>`).join('');
   }
 
   function barChart(container, categories, series) {
-    const width = 860, height = 300, left = 80, bottom = 46, top = 24;
+    const width = 860, height = 320, left = 82, bottom = 52, top = 22;
     const values = series.flatMap(s => s.data.map(PCM.num));
     const max = Math.max(1, ...values.map(Math.abs));
     const plotW = width - left - 20, plotH = height - top - bottom;
     const groupW = plotW / Math.max(1, categories.length);
-    const barW = Math.max(4, groupW / (series.length + 1));
+    const barW = Math.max(5, groupW / (series.length + 1));
     let svg = `<svg class="chart" viewBox="0 0 ${width} ${height}" role="img">`;
+    svg += `<defs><linearGradient id="barG${Date.now() % 1000}" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#1668ff" stop-opacity=".9"/><stop offset="100%" stop-color="#22c3f2" stop-opacity=".55"/></linearGradient></defs>`;
     for (let i = 0; i <= 4; i++) {
       const y = top + plotH - plotH * i / 4;
-      const val = max * i / 4;
-      svg += `<line x1="${left}" y1="${y}" x2="${width - 20}" y2="${y}" stroke="#e8edf5" /><text x="${left - 8}" y="${y + 4}" text-anchor="end" font-size="10" fill="#64708a">${money(val)}</text>`;
+      svg += `<line x1="${left}" y1="${y}" x2="${width - 20}" y2="${y}" stroke="#edf1f7" /><text x="${left - 8}" y="${y + 4}" text-anchor="end" font-size="10" fill="#667085">${money(max * i / 4)}</text>`;
     }
     categories.forEach((cat, ci) => {
       const cx = left + groupW * ci + groupW / 2;
       series.forEach((s, si) => {
         const h = Math.max(0, plotH * PCM.num(s.data[ci]) / max);
         const x = cx - (series.length * barW) / 2 + barW * si;
-        svg += `<rect x="${x.toFixed(1)}" y="${(top + plotH - h).toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${s.color}"><title>${esc(cat)} ${esc(s.name)}：${money(s.data[ci])}</title></rect>`;
+        svg += `<rect x="${x.toFixed(1)}" y="${(top + plotH - h).toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="4" fill="${s.color}" opacity=".92"><title>${esc(cat)} ${esc(s.name)}：${money(s.data[ci])}</title></rect>`;
       });
-      svg += `<text x="${cx}" y="${height - 24}" text-anchor="middle" font-size="10" fill="#475467">${esc(cat.length > 10 ? cat.slice(0, 10) + '…' : cat)}</text>`;
+      svg += `<text x="${cx}" y="${height - 26}" text-anchor="middle" font-size="10" fill="#475467">${esc(cat.length > 9 ? cat.slice(0, 9) + '…' : cat)}</text>`;
     });
-    svg += `</svg><div class="legend">` + series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('') + `</div>`;
-    container.innerHTML = svg;
+    svg += '</svg>';
+    container.innerHTML = svg + `<div class="legend">${series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')}</div>`;
   }
 
   function lineChart(container, categories, series) {
-    const width = 860, height = 300, left = 80, bottom = 46, top = 24;
+    const width = 860, height = 320, left = 82, bottom = 52, top = 22;
     const values = series.flatMap(s => s.data.map(PCM.num));
     const max = Math.max(1, ...values.map(Math.abs));
-    const plotW = width - left - 30, plotH = height - top - bottom;
+    const plotW = width - left - 34, plotH = height - top - bottom;
     const x = i => left + (categories.length <= 1 ? plotW / 2 : plotW * i / (categories.length - 1));
     const y = v => top + plotH - plotH * PCM.num(v) / max;
     let svg = `<svg class="chart" viewBox="0 0 ${width} ${height}" role="img">`;
     for (let i = 0; i <= 4; i++) {
       const yy = top + plotH - plotH * i / 4;
-      svg += `<line x1="${left}" y1="${yy}" x2="${width - 30}" y2="${yy}" stroke="#e8edf5" /><text x="${left - 8}" y="${yy + 4}" text-anchor="end" font-size="10" fill="#64708a">${money(max * i / 4)}</text>`;
+      svg += `<line x1="${left}" y1="${yy}" x2="${width - 34}" y2="${yy}" stroke="#edf1f7" /><text x="${left - 8}" y="${yy + 4}" text-anchor="end" font-size="10" fill="#667085">${money(max * i / 4)}</text>`;
     }
-    series.forEach(s => {
+    series.forEach((s, si) => {
       const pts = s.data.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-      svg += `<polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="2.5" stroke-linejoin="round" />`;
+      if (s.area) svg += `<polygon points="${left},${top + plotH} ${pts} ${x(s.data.length - 1).toFixed(1)},${top + plotH}" fill="${s.color}" opacity=".08" />`;
+      svg += `<polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".92" />`;
       s.data.forEach((v, i) => {
-        svg += `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.5" fill="white" stroke="${s.color}" stroke-width="2"><title>${esc(categories[i])} ${esc(s.name)}：${money(v)}</title></circle>`;
+        svg += `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="4" fill="white" stroke="${s.color}" stroke-width="2.5"><title>${esc(categories[i])} ${esc(s.name)}：${money(v)}</title></circle>`;
       });
     });
     categories.forEach((cat, i) => {
       if (categories.length <= 14 || i % Math.ceil(categories.length / 12) === 0) {
-        svg += `<text x="${x(i).toFixed(1)}" y="${height - 22}" text-anchor="middle" font-size="10" fill="#475467">${esc(cat)}</text>`;
+        svg += `<text x="${x(i).toFixed(1)}" y="${height - 26}" text-anchor="middle" font-size="10" fill="#475467">${esc(cat)}</text>`;
       }
     });
-    svg += `</svg><div class="legend">` + series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('') + `</div>`;
-    container.innerHTML = svg;
+    svg += '</svg>';
+    container.innerHTML = svg + `<div class="legend">${series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')}</div>`;
   }
 
   function donutChart(container, data) {
     const total = PCM.sum(data, d => d.value);
     let angle = -Math.PI / 2;
-    const cx = 130, cy = 130, r = 90, inner = 52;
-    let svg = `<svg class="chart" viewBox="0 0 300 260" role="img">`;
-    if (!total) {
-      svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#eef2f6" /><text x="${cx}" y="${cy + 5}" text-anchor="middle" font-size="14" fill="#64708a">暂无数据</text>`;
-    } else {
+    const cx = 135, cy = 135, r = 94, inner = 58;
+    let svg = `<svg class="chart" viewBox="0 0 310 270" role="img">`;
+    if (!total) svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#f2f5f9" /><text x="${cx}" y="${cy + 5}" text-anchor="middle" font-size="14" fill="#667085">暂无数据</text>`;
+    else {
       data.forEach(d => {
         const a = total ? d.value / total * Math.PI * 2 : 0;
         const x1 = cx + r * Math.cos(angle), y1 = cy + r * Math.sin(angle);
@@ -208,53 +258,241 @@
         const xi2 = cx + inner * Math.cos(angle + a), yi2 = cy + inner * Math.sin(angle + a);
         const xi1 = cx + inner * Math.cos(angle), yi1 = cy + inner * Math.sin(angle);
         const large = a > Math.PI ? 1 : 0;
-        svg += `<path d="M${x1.toFixed(1)},${y1.toFixed(1)} A${r},${r} 0 ${large} 1 ${x2.toFixed(1)},${y2.toFixed(1)} L${xi2.toFixed(1)},${yi2.toFixed(1)} A${inner},${inner} 0 ${large} 0 ${xi1.toFixed(1)},${yi1.toFixed(1)} Z" fill="${d.color}"><title>${esc(d.label)}：${money(d.value)}</title></path>`;
+        svg += `<path d="M${x1.toFixed(1)},${y1.toFixed(1)} A${r},${r} 0 ${large} 1 ${x2.toFixed(1)},${y2.toFixed(1)} L${xi2.toFixed(1)},${yi2.toFixed(1)} A${inner},${inner} 0 ${large} 0 ${xi1.toFixed(1)},${yi1.toFixed(1)} Z" fill="${d.color}" stroke="white" stroke-width="2"><title>${esc(d.label)}：${money(d.value)}</title></path>`;
         angle += a;
       });
-      svg += `<text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="18" font-weight="800" fill="#17213a">${money(total)}</text><text x="${cx}" y="${cy + 18}" text-anchor="middle" font-size="11" fill="#64708a">合同总额</text>`;
+      svg += `<text x="${cx}" y="${cy - 3}" text-anchor="middle" font-size="19" font-weight="800" fill="#101828">${money(total)}</text><text x="${cx}" y="${cy + 18}" text-anchor="middle" font-size="11" fill="#667085">合同总额</text>`;
     }
-    svg += `</svg><div class="legend">` + data.map(d => `<span><i style="background:${d.color}"></i>${esc(d.label)} ${money(d.value)}</span>`).join('') + `</div>`;
-    container.innerHTML = svg;
+    svg += '</svg>';
+    container.innerHTML = svg + `<div class="legend">${data.map(d => `<span><i style="background:${d.color}"></i>${esc(d.label)} ${money(d.value)}</span>`).join('')}</div>`;
   }
 
   function healthChart(container, rows) {
-    const width = 360, rowH = 34, height = Math.max(120, rows.length * rowH + 20);
+    const width = 420, rowH = 38, height = Math.max(150, rows.length * rowH + 18);
     let svg = `<svg class="chart" viewBox="0 0 ${width} ${height}" role="img">`;
     rows.forEach((r, i) => {
-      const y = 12 + i * rowH;
-      const w = Math.max(2, 210 * r.score / 100);
-      const color = r.score >= 80 ? '#12a67a' : r.score >= 60 ? '#d98014' : '#d92d20';
-      svg += `<text x="0" y="${y + 12}" font-size="11" fill="#475467">${esc(r.name.length > 8 ? r.name.slice(0, 8) + '…' : r.name)}</text>`;
-      svg += `<rect x="120" y="${y}" width="210" height="14" rx="7" fill="#eef2f6" />`;
-      svg += `<rect x="120" y="${y}" width="${w.toFixed(1)}" height="14" rx="7" fill="${color}"><title>${esc(r.name)} 健康度 ${r.score}</title></rect>`;
-      svg += `<text x="345" y="${y + 12}" font-size="11" text-anchor="end" fill="#17213a" font-weight="700">${r.score}</text>`;
+      const y = 10 + i * rowH;
+      const w = Math.max(3, 205 * r.score / 100);
+      const color = r.score >= 80 ? '#10b981' : r.score >= 60 ? '#f59f0b' : '#ef4444';
+      svg += `<text x="0" y="${y + 13}" font-size="11" fill="#475467">${esc(r.name.length > 10 ? r.name.slice(0, 10) + '…' : r.name)}</text>`;
+      svg += `<rect x="118" y="${y}" width="205" height="15" rx="8" fill="#eef2f6" />`;
+      svg += `<rect x="118" y="${y}" width="${w.toFixed(1)}" height="15" rx="8" fill="${color}"><title>${esc(r.name)} 健康度 ${r.score}</title></rect>`;
+      svg += `<text x="360" y="${y + 13}" font-size="11" text-anchor="end" fill="#101828" font-weight="800">${r.score}</text>`;
     });
-    svg += `</svg>`;
+    svg += '</svg>';
+    container.innerHTML = svg;
+  }
+
+  function gaugeChart(container, score) {
+    const scoreNum = PCM.num(score);
+    const pctValue = Math.max(0, Math.min(100, scoreNum)) / 100;
+    const cx = 150, cy = 136, r = 98;
+    const start = Math.PI * .75, end = Math.PI * 2.25;
+    const current = start + (end - start) * pctValue;
+    const polar = a => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+    const [x1, y1] = polar(start), [x2, y2] = polar(end), [cx2, cy2] = polar(current);
+    const color = scoreNum >= 80 ? '#10b981' : scoreNum >= 60 ? '#f59f0b' : '#ef4444';
+    let svg = `<svg class="chart" viewBox="0 0 300 210" role="img"><defs><linearGradient id="gaugeG" x1="0" x2="1"><stop offset="0%" stop-color="#ef4444"/><stop offset="50%" stop-color="#f59f0b"/><stop offset="100%" stop-color="#10b981"/></linearGradient></defs>`;
+    svg += `<path d="M${x1.toFixed(1)},${y1.toFixed(1)} A${r},${r} 0 1 1 ${x2.toFixed(1)},${y2.toFixed(1)}" fill="none" stroke="#e8edf4" stroke-width="18" stroke-linecap="round" />`;
+    svg += `<path d="M${x1.toFixed(1)},${y1.toFixed(1)} A${r},${r} 0 1 1 ${cx2.toFixed(1)},${cy2.toFixed(1)}" fill="none" stroke="url(#gaugeG)" stroke-width="18" stroke-linecap="round" />`;
+    svg += `<circle cx="${cx}" cy="${cy}" r="58" fill="white" filter="drop-shadow(0 6px 18px rgba(16,24,40,.12))" />`;
+    svg += `<text x="${cx}" y="${cy - 2}" text-anchor="middle" font-size="31" font-weight="900" fill="${color}">${Math.round(scoreNum)}</text>`;
+    svg += `<text x="${cx}" y="${cy + 21}" text-anchor="middle" font-size="11" fill="#667085">综合健康度</text></svg>`;
+    container.innerHTML = svg;
+  }
+
+  function radarChart(container, values) {
+    const cx = 165, cy = 148, r = 96;
+    const labels = values.map(v => v.label);
+    let svg = `<svg class="chart" viewBox="0 0 330 300" role="img">`;
+    [0.25, .5, .75, 1].forEach(level => {
+      const points = values.map((v, i) => {
+        const a = -Math.PI / 2 + i / values.length * Math.PI * 2;
+        return `${(cx + r * level * Math.cos(a)).toFixed(1)},${(cy + r * level * Math.sin(a)).toFixed(1)}`;
+      }).join(' ');
+      svg += `<polygon points="${points}" fill="#f7f9fc" stroke="#e4e9f2" />`;
+    });
+    const dataPoints = values.map((v, i) => {
+      const a = -Math.PI / 2 + i / values.length * Math.PI * 2;
+      const radius = r * Math.max(0, Math.min(100, v.value)) / 100;
+      return [cx + radius * Math.cos(a), cy + radius * Math.sin(a)];
+    });
+    svg += `<polygon points="${dataPoints.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ')}" fill="rgba(22,104,255,.18)" stroke="#1668ff" stroke-width="3" />`;
+    dataPoints.forEach(p => svg += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4" fill="white" stroke="#1668ff" stroke-width="2.5" />`);
+    values.forEach((v, i) => {
+      const a = -Math.PI / 2 + i / values.length * Math.PI * 2;
+      const lx = cx + (r + 24) * Math.cos(a), ly = cy + (r + 24) * Math.sin(a);
+      svg += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" font-size="11" fill="#475467">${esc(v.label)}</text>`;
+      svg += `<text x="${lx.toFixed(1)}" y="${(ly + 14).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="800" fill="#101828">${Math.round(v.value)}</text>`;
+    });
+    svg += '</svg>';
+    container.innerHTML = svg;
+  }
+
+  function heatmapChart(container, rowNames, columns, cells) {
+    const cellW = 35, cellH = 36, left = 118, top = 20;
+    const width = left + Math.max(1, columns.length) * cellW + 10;
+    const height = top + Math.max(1, rowNames.length) * cellH + 16;
+    let svg = `<svg class="chart" viewBox="0 0 ${width} ${height}" role="img">`;
+    columns.forEach((c, i) => {
+      svg += `<text x="${left + i * cellW + cellW / 2}" y="${top - 6}" text-anchor="middle" font-size="9" fill="#667085">${esc(c.slice(2))}</text>`;
+    });
+    rowNames.forEach((name, ri) => {
+      svg += `<text x="0" y="${top + ri * cellH + 23}" font-size="10" fill="#475467">${esc(name.length > 9 ? name.slice(0, 9) + '…' : name)}</text>`;
+      columns.forEach((col, ci) => {
+        const key = `${ri}:${ci}`;
+        const v = cells[key] || 0;
+        const color = v >= 3 ? '#ef4444' : v === 2 ? '#f59f0b' : v === 1 ? '#22c3f2' : '#f1f5f9';
+        svg += `<rect x="${left + ci * cellW + 2}" y="${top + ri * cellH + 3}" width="${cellW - 4}" height="${cellH - 6}" rx="5" fill="${color}" opacity="${v ? .9 : .55}"><title>${esc(name)} ${esc(col)}：${v ? v + ' 个风险节点' : '无风险'}</title></rect>`;
+        if (v) svg += `<text x="${left + ci * cellW + cellW / 2}" y="${top + ri * cellH + 23}" text-anchor="middle" font-size="11" font-weight="800" fill="white">${v}</text>`;
+      });
+    });
+    svg += '</svg>';
+    container.innerHTML = svg + '<div class="legend"><span><i style="background:#22c3f2"></i>临期/1项</span><span><i style="background:#f59f0b"></i>风险/2项</span><span><i style="background:#ef4444"></i>高风险≥3项</span></div>';
+  }
+
+  function waterfallChart(container, rows) {
+    const width = 620, height = 300, left = 84, bottom = 62, top = 22;
+    const max = Math.max(1, ...rows.map(r => Math.max(PCM.num(r.start), PCM.num(r.end), PCM.num(r.start) + PCM.num(r.delta))));
+    const plotH = height - top - bottom, plotW = width - left - 20;
+    const step = plotW / Math.max(1, rows.length);
+    let svg = `<svg class="chart" viewBox="0 0 ${width} ${height}" role="img">`;
+    for (let i = 0; i <= 4; i++) {
+      const y = top + plotH - plotH * i / 4;
+      svg += `<line x1="${left}" y1="${y}" x2="${width - 20}" y2="${y}" stroke="#edf1f7" /><text x="${left - 8}" y="${y + 4}" text-anchor="end" font-size="10" fill="#667085">${money(max * i / 4)}</text>`;
+    }
+    rows.forEach((r, i) => {
+      const x = left + step * i + step / 2;
+      if (i === 0 || i === rows.length - 1) {
+        const h = plotH * PCM.num(i === 0 ? r.start : r.end) / max;
+        svg += `<rect x="${(x - 28).toFixed(1)}" y="${(top + plotH - h).toFixed(1)}" width="56" height="${h.toFixed(1)}" rx="5" fill="#1668ff"><title>${esc(r.name)}：${money(i === 0 ? r.start : r.end)}</title></rect>`;
+        svg += `<text x="${x.toFixed(1)}" y="${height - 40}" text-anchor="middle" font-size="10" fill="#475467">${esc(r.name)}</text>`;
+      } else {
+        const base = PCM.num(r.start), delta = PCM.num(r.delta);
+        const yValue = Math.min(base, base + delta);
+        const h = Math.max(2, plotH * Math.abs(delta) / max);
+        const color = delta >= 0 ? '#ef4444' : '#10b981';
+        svg += `<rect x="${(x - 28).toFixed(1)}" y="${(top + plotH - plotH * yValue / max).toFixed(1)}" width="56" height="${h.toFixed(1)}" rx="5" fill="${color}" opacity=".88"><title>${esc(r.name)}：${delta >= 0 ? '+' : ''}${money(delta)}</title></rect>`;
+        svg += `<text x="${x.toFixed(1)}" y="${height - 40}" text-anchor="middle" font-size="10" fill="#475467">${esc(r.name)}</text>`;
+      }
+    });
+    svg += '</svg>';
+    container.innerHTML = svg + '<div class="legend"><span><i style="background:#1668ff"></i>期初/期末</span><span><i style="background:#ef4444"></i>超支</span><span><i style="background:#10b981"></i>节约</span></div>';
+  }
+
+  function treemapChart(container, data) {
+    const items = data.filter(d => PCM.num(d.value) > 0).sort((a, b) => PCM.num(b.value) - PCM.num(a.value));
+    const total = PCM.sum(items, d => d.value);
+    const width = 420, height = 280, pad = 3;
+    let rects = [];
+    function layout(list, x, y, w, h) {
+      if (!list.length) return;
+      if (list.length === 1) {
+        rects.push({ item: list[0], x, y, w, h });
+        return;
+      }
+      const sum = PCM.sum(list, d => d.value) || 1;
+      const split = Math.max(1, Math.ceil(list.length / 2));
+      const first = list.slice(0, split), second = list.slice(split);
+      const ratio = Math.min(.95, Math.max(.05, PCM.sum(first, d => d.value) / sum));
+      if (w >= h) {
+        layout(first, x, y, w * ratio, h); layout(second, x + w * ratio, y, w * (1 - ratio), h);
+      } else {
+        layout(first, x, y, w, h * ratio); layout(second, x, y + h * ratio, w, h * (1 - ratio));
+      }
+    }
+    layout(items, 0, 0, width, height);
+    let svg = `<svg class="chart" viewBox="0 0 ${width} ${height}" role="img">`;
+    rects.forEach(r => {
+      const ratio = total ? PCM.num(r.item.value) / total : 0;
+      svg += `<rect x="${(r.x + pad).toFixed(1)}" y="${(r.y + pad).toFixed(1)}" width="${Math.max(0, r.w - pad * 2).toFixed(1)}" height="${Math.max(0, r.h - pad * 2).toFixed(1)}" rx="7" fill="${r.item.color}" opacity=".9"><title>${esc(r.item.label)}：${money(r.item.value)}（${PCM.fmtPercent(ratio)}）</title></rect>`;
+      if (r.w > 75 && r.h > 40) {
+        svg += `<text x="${(r.x + r.w / 2).toFixed(1)}" y="${(r.y + r.h / 2 - 3).toFixed(1)}" text-anchor="middle" font-size="11" fill="white" font-weight="800">${esc(r.item.label)}</text>`;
+        svg += `<text x="${(r.x + r.w / 2).toFixed(1)}" y="${(r.y + r.h / 2 + 12).toFixed(1)}" text-anchor="middle" font-size="10" fill="white">${money(r.item.value)}</text>`;
+      }
+    });
+    svg += '</svg>';
     container.innerHTML = svg;
   }
 
   function renderDashboardCharts() {
-    const s = PCM.summary(state.data, PCM.todayStr());
-    const cats = state.data.projects.map(p => p.name);
+    const data = scopedData();
+    const s = PCM.summary(data, effectiveToday());
     const metrics = s.metrics;
+    const cats = data.projects.map(p => p.name);
+
     barChart(el('chartBudget'), cats, [
       { name: '项目总预算', color: '#98a2b3', data: metrics.map(m => m.totalBudget) },
-      { name: '到期计划支出', color: '#1f5eff', data: metrics.map(m => m.plannedSpend) },
-      { name: '实际支出', color: '#d92d20', data: metrics.map(m => m.actualSpend) }
+      { name: '到期计划支出', color: '#1668ff', data: metrics.map(m => m.plannedSpend) },
+      { name: '实际支出', color: '#ef4444', data: metrics.map(m => m.actualSpend) }
     ]);
-    healthChart(el('chartHealth'), state.data.projects.map((p, i) => ({ name: p.name, score: metrics[i].healthScore })));
-    const flow = PCM.monthlyCashflow(state.data.fundRecords);
+
+    const avgHealth = metrics.length ? Math.round(PCM.sum(metrics, m => m.healthScore) / metrics.length) : 0;
+    gaugeChart(el('chartGauge'), avgHealth);
+
+    const avg = fn => metrics.length ? PCM.sum(metrics, fn) / metrics.length : 0;
+    radarChart(el('chartRadar'), [
+      { label: '预算执行', value: Math.max(0, 100 - Math.abs(avg(m => m.spendDeviationRate)) * 100) },
+      { label: '合同管控', value: Math.max(0, 100 - Math.max(0, avg(m => m.contractOverBudgetRate)) * 100) },
+      { label: '进度交付', value: metrics.length ? Math.max(0, 100 - 18 * (PCM.sum(metrics, m => m.milestoneDelayed) / metrics.length)) : 100 },
+      { label: '资金保障', value: Math.max(0, Math.min(100, 50 + avg(m => m.cashBalance) / Math.max(1, avg(m => m.actualSpend)) * 50)) },
+      { label: '计划闭环', value: Math.max(0, 100 - Math.abs(avg(m => m.budgetStructureDeviation)) * 100) },
+      { label: '综合健康', value: avgHealth }
+    ]);
+
+    const flow = PCM.monthlyCashflow(data.fundRecords);
     lineChart(el('chartCash'), flow.map(f => f.month), [
-      { name: '计划流入', color: '#12a67a', data: flow.map(f => f.plannedIn) },
-      { name: '实际流入', color: '#08916b', data: flow.map(f => f.actualIn) },
-      { name: '计划流出', color: '#f4a261', data: flow.map(f => f.plannedOut) },
-      { name: '实际流出', color: '#d92d20', data: flow.map(f => f.actualOut) }
+      { name: '计划流入', color: '#10b981', data: flow.map(f => f.plannedIn) },
+      { name: '实际流入', color: '#059669', data: flow.map(f => f.actualIn), area: true },
+      { name: '计划流出', color: '#f59f0b', data: flow.map(f => f.plannedOut) },
+      { name: '实际流出', color: '#ef4444', data: flow.map(f => f.actualOut), area: true }
     ]);
+
+    let pi = 0, ai = 0, po = 0, ao = 0;
+    const cumulative = flow.map(f => {
+      pi += f.plannedIn; ai += f.actualIn; po += f.plannedOut; ao += f.actualOut;
+      return { month: f.month, pi, ai, po, ao };
+    });
+    lineChart(el('chartCumulative'), cumulative.map(f => f.month), [
+      { name: '累计计划流入', color: '#10b981', data: cumulative.map(f => f.pi) },
+      { name: '累计实际流入', color: '#059669', data: cumulative.map(f => f.ai), area: true },
+      { name: '累计计划流出', color: '#f59f0b', data: cumulative.map(f => f.po) },
+      { name: '累计实际流出', color: '#ef4444', data: cumulative.map(f => f.ao), area: true }
+    ]);
+
+    healthChart(el('chartHealth'), data.projects.map((p, i) => ({ name: p.name, score: metrics[i].healthScore })));
+
     const groups = {};
-    state.data.contracts.forEach(c => { groups[c.contractType || '其他合同'] = (groups[c.contractType || '其他合同'] || 0) + PCM.num(c.amount); });
-    const palette = ['#1f5eff', '#12a67a', '#d98014', '#9b3fd8', '#e04f9d', '#64708a'];
+    data.contracts.forEach(c => { groups[c.contractType || '其他合同'] = (groups[c.contractType || '其他合同'] || 0) + PCM.num(c.amount); });
+    const palette = ['#1668ff', '#10b981', '#f59f0b', '#8b5cf6', '#ec4899', '#64748b'];
     donutChart(el('chartContract'), Object.entries(groups).map(([label, value], i) => ({ label, value, color: palette[i % palette.length] })));
-    el('topAlerts').innerHTML = s.alerts.slice(0, 6).map(alertItem).join('') || '<div class="empty">当前无预警</div>';
+
+    const budgetGroups = {};
+    data.budgetItems.forEach(b => { budgetGroups[b.category || '其他'] = (budgetGroups[b.category || '其他'] || 0) + PCM.num(b.plannedAmount); });
+    treemapChart(el('chartBudgetMix'), Object.entries(budgetGroups).map(([label, value], i) => ({ label, value, color: palette[i % palette.length] })));
+
+    const months = Array.from(new Set(data.milestones.map(m => PCM.monthKey(m.baselineDate)))).sort();
+    const rowNames = data.projects.map(p => p.name);
+    const cells = {};
+    data.milestones.forEach(m => {
+      const ri = rowNames.indexOf(projectName(m.projectId));
+      const ci = months.indexOf(PCM.monthKey(m.baselineDate));
+      if (ri < 0 || ci < 0) return;
+      const st = PCM.milestoneStatus(m, effectiveToday());
+      const weight = st.status === '已逾期' ? 3 : st.status === '有风险' ? 2 : st.status === '进行中' ? 1 : 0;
+      const key = `${ri}:${ci}`;
+      cells[key] = (cells[key] || 0) + weight;
+    });
+    heatmapChart(el('chartMilestoneHeatmap'), rowNames, months, cells);
+
+    const waterfallRows = [{ name: '计划支出', start: s.plannedSpend, delta: 0, end: s.actualSpend }];
+    metrics.forEach((m, i) => {
+      waterfallRows.push({ name: data.projects[i].name, start: s.plannedSpend, delta: m.spendDeviation, end: s.actualSpend });
+    });
+    waterfallRows.push({ name: '实际支出', start: s.plannedSpend, delta: 0, end: s.actualSpend });
+    waterfallChart(el('chartWaterfall'), waterfallRows);
+
+    el('topAlerts').innerHTML = s.alerts.slice(0, 8).map(alertItem).join('') || '<div class="empty">当前无预警</div>';
     el('projectSummary').innerHTML = projectSummaryTable(metrics);
   }
 
@@ -288,7 +526,7 @@
       const text = `${p.code} ${p.name} ${p.manager} ${p.owner} ${p.department}`.toLowerCase();
       return (!q || text.includes(q)) && (!status || p.status === status);
     });
-    const today = PCM.todayStr();
+    const today = effectiveToday();
     const rows = list.map(p => {
       const m = PCM.projectMetrics(p, state.data, today);
       return `<tr>
@@ -308,7 +546,7 @@
     const q = (el('budgetSearch').value || '').toLowerCase();
     const pid = el('budgetProject').value;
     const list = state.data.budgetItems.filter(b => (!pid || b.projectId === pid) && (!q || `${b.code} ${b.name} ${b.category} ${b.owner}`.toLowerCase().includes(q)));
-    const today = PCM.todayStr();
+    const today = effectiveToday();
     const rows = list.map(b => {
       const due = b.plannedDate && b.plannedDate <= today;
       return `<tr>
@@ -325,7 +563,7 @@
     const q = (el('contractSearch').value || '').toLowerCase();
     const pid = el('contractProject').value;
     const status = el('contractStatus').value;
-    const today = PCM.todayStr();
+    const today = effectiveToday();
     const list = state.data.contracts.filter(c => (!pid || c.projectId === pid) && (!status || c.status === status) && (!q || `${c.contractNo} ${c.name} ${c.counterparty} ${c.owner}`.toLowerCase().includes(q)));
     const rows = list.map(c => {
       const m = PCM.contractMetrics(c, state.data.fundRecords, today);
@@ -346,7 +584,7 @@
     const q = (el('milestoneSearch').value || '').toLowerCase();
     const pid = el('milestoneProject').value;
     const statusFilter = el('milestoneStatus').value;
-    const today = PCM.todayStr();
+    const today = effectiveToday();
     const list = state.data.milestones.filter(m => (!pid || m.projectId === pid) && (!q || `${m.name} ${m.owner} ${m.deliverable}`.toLowerCase().includes(q)));
     const rows = list.map(m => {
       const st = PCM.milestoneStatus(m, today);
@@ -368,7 +606,7 @@
   function renderFunds() {
     const records = state.data.fundRecords;
     const flow = PCM.monthlyCashflow(records);
-    const now = PCM.todayStr();
+    const now = effectiveToday();
     const passed = flow.filter(f => f.month <= now.slice(0, 7));
     const plannedIn = PCM.sum(passed, f => f.plannedIn), actualIn = PCM.sum(passed, f => f.actualIn);
     const plannedOut = PCM.sum(passed, f => f.plannedOut), actualOut = PCM.sum(passed, f => f.actualOut);
@@ -401,7 +639,7 @@
   }
 
   function renderAlerts() {
-    const s = PCM.summary(state.data, PCM.todayStr());
+    const s = PCM.summary(state.data, effectiveToday());
     const q = (el('alertSearch').value || '').toLowerCase();
     const level = el('alertLevel').value;
     const list = s.alerts.filter(a => (!level || a.level === level) && (!q || `${a.title} ${a.target} ${a.detail} ${a.suggestion}`.toLowerCase().includes(q)));
@@ -417,6 +655,8 @@
   function renderSettings() {
     const st = state.data.settings;
     el('setOrgName').value = st.orgName || '';
+    if (el('asOfDate')) el('asOfDate').value = state.asOfDate || PCM.todayStr();
+    if (el('dashboardProject')) el('dashboardProject').value = state.dashboardProject || '';
     el('setDisplayUnit').value = st.displayUnit || 'wan';
     el('ruleList').innerHTML = state.data.rules.map(r => `
       <div class="rule-row">
@@ -538,7 +778,7 @@
 
   function renderView() {
     renderProjectFilters();
-    if (state.view === 'dashboard') { renderKpis(); renderDashboardCharts(); }
+    if (state.view === 'dashboard') { renderInsights(); renderKpis(); renderDashboardCharts(); }
     if (state.view === 'projects') renderProjects();
     if (state.view === 'budget') renderBudget();
     if (state.view === 'contracts') renderContracts();
@@ -552,6 +792,11 @@
 
   function bind() {
     document.querySelectorAll('#nav button').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.view)));
+    if (el('asOfDate')) el('asOfDate').addEventListener('change', e => { state.asOfDate = e.target.value || PCM.todayStr(); renderView(); });
+    if (el('dashboardProject')) el('dashboardProject').addEventListener('change', e => { state.dashboardProject = e.target.value; renderView(); });
+    if (el('btnToday')) el('btnToday').addEventListener('click', () => { state.asOfDate = PCM.todayStr(); el('asOfDate').value = state.asOfDate; renderView(); });
+    if (el('btnAllProjects')) el('btnAllProjects').addEventListener('click', () => { state.dashboardProject = ''; el('dashboardProject').value = ''; renderView(); });
+    if (el('btnRefreshAnalysis')) el('btnRefreshAnalysis').addEventListener('click', () => { renderView(); toast('分析已刷新'); });
     document.querySelectorAll('[data-new]').forEach(btn => btn.addEventListener('click', () => openModal(btn.dataset.new, null)));
     document.addEventListener('click', e => {
       const edit = e.target.closest('[data-edit]');
@@ -607,7 +852,7 @@
     state.data = load();
     bind();
     renderAll();
-    const s = PCM.summary(state.data, PCM.todayStr());
+    const s = PCM.summary(state.data, effectiveToday());
     if (s.highAlerts) toast(`发现 ${s.highAlerts} 条高风险预警，请查看预警中心`);
   }
 
