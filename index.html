@@ -7,7 +7,37 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-<div class="app">
+﻿<div class="login-screen" id="loginScreen">
+  <div class="login-card">
+    <div class="login-logo">智</div>
+    <h1>项目一体化数智工作台</h1>
+    <div class="sub">多人协同版 · 按角色展示项目、预算、合同、人才、党建与资产数据</div>
+    <form class="login-form" id="loginForm">
+      <label>
+        <span>用户名</span>
+        <input id="loginUsername" name="username" autocomplete="username" placeholder="请输入用户名" required />
+      </label>
+      <label>
+        <span>密码</span>
+        <input id="loginPassword" name="password" type="password" autocomplete="current-password" placeholder="请输入密码" required />
+      </label>
+      <button class="btn primary" type="submit">登录系统</button>
+      <div class="login-error" id="loginError"></div>
+    </form>
+    <div class="login-accounts">
+      <strong>演示账号</strong><br />
+      系统管理员：admin / Admin@123<br />
+      部门领导：leader / Leader@123<br />
+      项目运行管理岗：ops / Ops@123<br />
+      专业技术管理岗：tech / Tech@123
+    </div>
+    <div class="login-footer"><span>Session: 8 小时</span><span>v3.0 Multi-user</span></div>
+    <div class="login-note">提示：请通过 Node 服务启动本系统。直接双击 index.html 仍可使用离线单人版。</div>
+  </div>
+</div>
+
+
+<div class="app hidden" id="appShell">
   <aside class="sidebar">
     <div class="brand">
       <h1>项目一体化管控</h1>
@@ -40,6 +70,11 @@
         <div class="sub" id="pageSub">动态分析项目计划、预算、合同、里程碑与资金执行情况</div>
       </div>
       <div class="top-tools">
+          <div class="user-chip" id="userChip">
+            <span class="user-avatar" id="userAvatar">员</span>
+            <span class="user-meta"><strong id="userName">当前用户</strong><small id="userRole">角色</small></span>
+            <button class="btn small" id="btnLogout">退出</button>
+          </div>
           <label class="role-switch">
             <span>角色</span>
             <select id="roleSelect">
@@ -447,6 +482,8 @@
 <script src="sample-data.js"></script>
 <script src="app.js"></script>
   <script src="workbench-ui.js"></script>
+  <script src="auth-client.js"></script>
+  <script src="user-ui.js"></script>
   <div class="notification-drawer" id="notificationDrawer">
     <header><strong>通知中心</strong><button class="btn small" id="btnCloseNotifications">关闭</button></header>
     <div id="notificationList"></div>

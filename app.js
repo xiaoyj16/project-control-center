@@ -987,6 +987,16 @@
     if (!valid) { toast('请填写必填字段'); return; }
     const list = state.data[entity];
     const index = list.findIndex(x => x.id === values.id);
+    const action = index >= 0 ? 'update' : 'create';
+    const auth = window.PCM_AUTH;
+    if (auth && auth.isServerMode && auth.isServerMode()) {
+      auth.saveEntity(action, entity, values).then(() => {
+        closeModal(); toast('已保存到服务端，协同数据已刷新');
+      }).catch(error => {
+        toast('保存失败：' + error.message);
+      });
+      return;
+    }
     if (index >= 0) list[index] = Object.assign({}, list[index], values);
     else list.push(values);
     save(); closeModal(); renderAll(); toast('保存成功，指标与预警已动态刷新');
@@ -995,6 +1005,15 @@
   function deleteModal() {
     if (!state.editing || !state.editing.id) return;
     const { entity, id } = state.editing;
+    const auth = window.PCM_AUTH;
+    if (auth && auth.isServerMode && auth.isServerMode()) {
+      auth.saveEntity('delete', entity, { id }).then(() => {
+        closeModal(); toast('已删除，并同步刷新协同数据');
+      }).catch(error => {
+        toast('删除失败：' + error.message);
+      });
+      return;
+    }
     state.data[entity] = state.data[entity].filter(x => x.id !== id);
     if (entity === 'projects') {
       ['budgetItems', 'contracts', 'milestones', 'fundRecords'].forEach(k => {
@@ -1021,8 +1040,14 @@
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        state.data = normalize(JSON.parse(String(reader.result)));
-        save(); renderAll(); toast('导入成功');
+        const imported = normalize(JSON.parse(String(reader.result)));
+        const auth = window.PCM_AUTH;
+        if (auth && auth.isServerMode && auth.isServerMode()) {
+          auth.importEntity(imported).then(() => toast('已导入服务端共享数据')).catch(error => toast('导入失败：' + error.message));
+        } else {
+          state.data = imported;
+          save(); renderAll(); toast('导入成功');
+        }
       } catch (e) { toast('导入失败：JSON 格式不正确'); }
     };
     reader.readAsText(file, 'utf-8');

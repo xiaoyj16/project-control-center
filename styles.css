@@ -262,3 +262,32 @@ td strong { color: #101828; }
 .notification-item p { margin: 5px 0 0; font-size: 12px; color: #475467; line-height: 1.5; }
 .stage-json { font-family: Consolas, "Courier New", monospace; min-height: 160px !important; }
 @media (max-width: 900px) { .global-search { width: 180px; } .top-tools { flex-wrap: wrap; } }
+.login-screen {
+  position: fixed; inset: 0; z-index: 100; display: grid; place-items: center;
+  background: radial-gradient(circle at top left, #173d75, #091427 55%, #04101f);
+  color: white; overflow: auto;
+}
+.login-card {
+  width: min(430px, 92vw); background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16);
+  backdrop-filter: blur(18px); border-radius: 20px; padding: 28px; box-shadow: 0 30px 80px rgba(0,0,0,.42);
+}
+.login-logo {
+  width: 56px; height: 56px; border-radius: 17px; display: grid; place-items: center; font-size: 24px;
+  background: linear-gradient(135deg, var(--primary), var(--cyan)); margin-bottom: 18px; box-shadow: 0 12px 30px rgba(22,104,255,.32);
+}
+.login-card h1 { margin: 0; font-size: 24px; letter-spacing: -.5px; }
+.login-card .sub { margin: 8px 0 24px; color: #b8d0f0; font-size: 13px; line-height: 1.6; }
+.login-form { display: flex; flex-direction: column; gap: 13px; }
+.login-form label { display: flex; flex-direction: column; gap: 6px; color: #b8d0f0; font-size: 12px; font-weight: 800; }
+.login-form input, .login-form select {
+  border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.12); color: white;
+  border-radius: 11px; padding: 11px 12px; outline: 0;
+}
+.login-form input:focus { border-color: #78b9ff; box-shadow: 0 0 0 4px rgba(34,195,242,.18); }
+.login-card .btn.primary { width: 100%; padding: 12px; font-size: 15px; margin-top: 5px; }
+.login-error { color: #ff9c9c; font-size: 12px; min-height: 18px; }
+.login-accounts { margin-top: 20px; border-top: 1px solid rgba(255,255,255,.14); padding-top: 15px; color: #a9bfd9; font-size: 11px; line-height: 1.7; }
+.login-accounts strong { color: white; }
+.login-footer { display: flex; justify-content: space-between; align-items: center; color: #93aecd; font-size: 11px; margin-top: 8px; }
+.login-note { margin-top: 16px; font-size: 11px; color: #9fb7d5; line-height: 1.6; }
+.hidden { display: none !important; }
