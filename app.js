@@ -1039,11 +1039,19 @@
       contracts: ['合同管理', '合同签订、执行进度、付款与预算占用联动分析'],
       milestones: ['里程碑管理', '基准、预测与实际完成偏差跟踪'],
       funds: ['资金计划管理', '流入流出计划、实际执行、累计结余与缺口预警'],
+      worklogs: ['工作台账', '项目日常执行记录、问题与下一步计划跟踪'],
+      keyTasks: ['重点工作', '重点任务、负责人、进度、优先级与逾期预警'],
+      talent: ['人才与成果', '人员档案、培养计划、成果和奖励认证一体化管理'],
+      party: ['党建工作', '支部信息、学习计划、支部大会、党员属性与党建活动'],
+      assets: ['资产与网络安全', '资产台账、状态监控、等保检查与风险预警'],
+      contractPlans: ['合同验收计划', '一次性/阶段验收、入账金额与逾期阶段管理'],
+      imports: ['数据导入中心', 'JSON 数据导入、模板下载与导入批次记录'],
       alerts: ['预警中心', '异常与执行偏差提前预警，附处置建议'],
-      settings: ['阈值设置', '按企业管理要求调整预警规则和阈值']
+      settings: ['系统管理', '组织设置、预警阈值与数据备份']
     };
-    el('pageTitle').textContent = titles[view][0];
-    el('pageSub').textContent = titles[view][1];
+    const titleInfo = titles[view] || ['数智工作台', '统一管理项目、预算、合同、人才、党建与资产安全'];
+    el('pageTitle').textContent = titleInfo[0];
+    el('pageSub').textContent = titleInfo[1];
     renderView();
   }
 
@@ -1137,4 +1145,3 @@
 
   document.addEventListener('DOMContentLoaded', init);
 })();
-
