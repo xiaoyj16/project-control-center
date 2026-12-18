@@ -138,7 +138,7 @@ project-control-center/
 ├── core.js             # 指标计算、现金流、预警引擎
 ├── sample-data.js      # 演示数据
 ├── app.js              # 页面交互、图表、增删改查
-└── tests/core.test.js  # 核心逻辑自动化测试
+└── tests/*.test.js      # 核心、工作台、登录权限和布局自动化测试
 ```
 
 ## 数智工作台扩展模块（V2.1）
@@ -186,8 +186,10 @@ project-control-center/
 
 - 新增 `workbench.js`：扩展数据模型、指标计算、预警规则和演示数据
 - 新增 `workbench-ui.js`：新增页面渲染、角色权限、全局搜索和通知中心
-- 新增 `tests/workbench.test.js`：5 项扩展模块自动化测试
-- 核心引擎与扩展模块共 12 项测试全部通过
+- `tests/workbench.test.js`：5 项扩展模块自动化测试
+- `tests/auth.test.js`：4 项登录、会话、角色权限和密码安全测试
+- `tests/layout.test.js`：6 项顶栏层级、登录/应用壳、侧栏滚动、响应式网格、服务端页面和浏览器/Node 兼容测试
+- 当前共 22 项自动化测试全部通过；另完成 1440/1200/900/780/375px 真实浏览器布局验证
 
 ### 与文档边界的差异
 

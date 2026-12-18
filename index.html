@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
@@ -36,7 +36,6 @@
   </div>
 </div>
 
-
 <div class="app hidden" id="appShell">
   <aside class="sidebar">
     <div class="brand">
@@ -60,16 +59,17 @@
       <button data-view="alerts">🔔 预警中心</button>
       <button data-view="settings">⚙️ 系统管理</button>
     </nav>
-    <div class="version">v2.1 · 数智工作台</div>
+    <div class="version">v3.0 · 多人协同版</div>
   </aside>
 
   <main class="main">
     <header class="topbar">
-      <div>
-        <h2 id="pageTitle">总览驾驶舱</h2>
-        <div class="sub" id="pageSub">动态分析项目计划、预算、合同、里程碑与资金执行情况</div>
-      </div>
-      <div class="top-tools">
+      <div class="topbar-row">
+        <div class="page-title">
+          <h2 id="pageTitle">总览驾驶舱</h2>
+          <div class="sub" id="pageSub">动态分析项目计划、预算、合同、里程碑与资金执行情况</div>
+        </div>
+        <div class="topbar-tools">
           <div class="user-chip" id="userChip">
             <span class="user-avatar" id="userAvatar">员</span>
             <span class="user-meta"><strong id="userName">当前用户</strong><small id="userRole">角色</small></span>
@@ -89,12 +89,13 @@
             <div class="search-results" id="globalSearchResults"></div>
           </div>
           <button class="btn bell" id="btnNotifications">🔔 <span id="notificationCount">0</span></button>
+          <div class="actions">
+            <button class="btn" id="btnImport">导入</button>
+            <input type="file" id="fileImport" accept="application/json" hidden />
+            <button class="btn" id="btnExport">导出</button>
+            <button class="btn primary" id="btnSample">演示数据</button>
+          </div>
         </div>
-        <div class="actions">
-        <button class="btn" id="btnImport">导入</button>
-        <input type="file" id="fileImport" accept="application/json" hidden />
-        <button class="btn" id="btnExport">导出</button>
-        <button class="btn primary" id="btnSample">演示数据</button>
       </div>
     </header>
 

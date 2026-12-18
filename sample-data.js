@@ -68,7 +68,9 @@
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 
-Object.assign(global.PCM_SAMPLE_DATA, (typeof PCM_WORKBENCH !== 'undefined' ? PCM_WORKBENCH : require('./workbench.js')).sample());
+const globalScope = typeof window !== 'undefined' ? window : globalThis;
+const workbench = globalScope.PCM_WORKBENCH || require('./workbench.js');
+Object.assign(globalScope.PCM_SAMPLE_DATA, workbench.sample());
 
 
 

@@ -175,7 +175,7 @@ function parseCookies(req) {
 
 function startServer(options) {
   options = options || {};
-  const port = options.port || Number(process.env.PORT || 3000);
+  const port = options.port != null ? Number(options.port) : Number(process.env.PORT || 3000);
   const host = options.host || '127.0.0.1';
   const store = new Store(options.dataFile);
   const sessions = new Map();
@@ -326,7 +326,10 @@ function startServer(options) {
   });
 
   return new Promise(resolve => {
-    server.listen(port, host, () => resolve({ server, store, port, host, url: `http://${host}:${port}` }));
+    server.listen(port, host, () => {
+    const actualPort = server.address().port;
+    resolve({ server, store, port: actualPort, host, url: `http://${host}:${actualPort}` });
+  });
   });
 }
 
