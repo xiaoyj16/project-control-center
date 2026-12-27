@@ -7,16 +7,16 @@
   const el = A.el, esc = A.esc, money = A.money, pct = A.pct;
 
   const ROLE_MENU = {
-    admin: ['dashboard','projects','budget','contracts','milestones','funds','worklogs','keyTasks','talent','party','assets','contractPlans','imports','alerts','settings'],
-    leader: ['dashboard','projects','budget','contracts','milestones','funds','worklogs','keyTasks','talent','party','assets','contractPlans','alerts'],
-    operations: ['dashboard','projects','budget','contracts','milestones','funds','worklogs','keyTasks','talent','party','assets','contractPlans','imports','alerts'],
-    technical: ['dashboard','projects','budget','contracts','milestones','funds','worklogs','keyTasks','talent','party','assets','contractPlans','alerts']
+    admin: ['dashboard','projects','process','milestoneOverview','budget','contracts','milestones','funds','worklogs','keyTasks','talent','party','assets','contractPlans','imports','alerts','settings'],
+    leader: ['dashboard','projects','process','milestoneOverview','budget','contracts','milestones','funds','worklogs','keyTasks','talent','party','assets','contractPlans','alerts'],
+    operations: ['dashboard','projects','process','milestoneOverview','budget','contracts','milestones','funds','worklogs','keyTasks','talent','party','assets','contractPlans','imports','alerts'],
+    technical: ['dashboard','projects','process','milestoneOverview','budget','contracts','milestones','funds','worklogs','keyTasks','talent','party','assets','contractPlans','alerts']
   };
   const ROLE_EDIT = {
     admin: '*',
-    leader: ['projects','keyTasks','personnel','trainings','achievements','awards','partyInfo','partyStudies','partyMeetings','partyMembers','partyTalks','partyTeams','partyPairs','partyNews','contractPlans'],
-    operations: ['projects','budgetItems','contracts','worklogs','keyTasks','personnel','trainings','achievements','awards','assets','securityRecords','partyInfo','partyStudies','partyMeetings','partyMembers','partyTalks','partyTeams','partyPairs','partyNews','contractPlans'],
-    technical: ['projects','worklogs','keyTasks','personnel','trainings','achievements','awards','milestones']
+    leader: ['projects','keyTasks','personnel','trainings','achievements','awards','partyInfo','partyStudies','partyMeetings','partyMembers','partyTalks','partyTeams','partyPairs','partyNews','contractPlans','processRecords'],
+    operations: ['projects','budgetItems','contracts','worklogs','keyTasks','personnel','trainings','achievements','awards','assets','securityRecords','partyInfo','partyStudies','partyMeetings','partyMembers','partyTalks','partyTeams','partyPairs','partyNews','contractPlans','processRecords'],
+    technical: ['projects','worklogs','keyTasks','personnel','trainings','achievements','awards','milestones','processRecords']
   };
   const ROLE_NAME = { admin:'系统管理员', leader:'部门领导', operations:'项目运行管理岗', technical:'专业技术管理岗' };
 

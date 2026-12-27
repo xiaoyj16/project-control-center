@@ -24,21 +24,21 @@ const COLLECTIONS = [
   'worklogs', 'keyTasks', 'personnel', 'trainings', 'achievements', 'awards',
   'partyInfo', 'partyStudies', 'partyMeetings', 'partyMembers', 'partyTalks',
   'partyTeams', 'partyPairs', 'partyNews', 'assets', 'securityRecords',
-  'contractPlans'
+  'contractPlans', 'processRecords'
 ];
 
 const ROLE_META = {
-  admin: { name: '系统管理员', menus: ['dashboard','projects','budget','contracts','milestones','funds','worklogs','keyTasks','talent','party','assets','contractPlans','imports','alerts','settings'] },
-  leader: { name: '部门领导', menus: ['dashboard','projects','budget','contracts','milestones','funds','worklogs','keyTasks','talent','party','assets','contractPlans','alerts'] },
-  operations: { name: '项目运行管理岗', menus: ['dashboard','projects','budget','contracts','milestones','funds','worklogs','keyTasks','talent','party','assets','contractPlans','imports','alerts'] },
-  technical: { name: '专业技术管理岗', menus: ['dashboard','projects','contracts','milestones','funds','worklogs','keyTasks','talent','party','assets','contractPlans','alerts'] }
+  admin: { name: '系统管理员', menus: ['dashboard','projects','process','milestoneOverview','budget','contracts','milestones','funds','worklogs','keyTasks','talent','party','assets','contractPlans','imports','alerts','settings'] },
+  leader: { name: '部门领导', menus: ['dashboard','projects','process','milestoneOverview','budget','contracts','milestones','funds','worklogs','keyTasks','talent','party','assets','contractPlans','alerts'] },
+  operations: { name: '项目运行管理岗', menus: ['dashboard','projects','process','milestoneOverview','budget','contracts','milestones','funds','worklogs','keyTasks','talent','party','assets','contractPlans','imports','alerts'] },
+  technical: { name: '专业技术管理岗', menus: ['dashboard','projects','process','milestoneOverview','contracts','milestones','funds','worklogs','keyTasks','talent','party','assets','contractPlans','alerts'] }
 };
 
 const EDITABLE = {
   admin: '*',
-  leader: ['projects','keyTasks','personnel','trainings','achievements','awards','partyInfo','partyStudies','partyMeetings','partyMembers','partyTalks','partyTeams','partyPairs','partyNews','contractPlans'],
-  operations: ['projects','budgetItems','contracts','worklogs','keyTasks','personnel','trainings','achievements','awards','assets','securityRecords','partyInfo','partyStudies','partyMeetings','partyMembers','partyTalks','partyTeams','partyPairs','partyNews','contractPlans'],
-  technical: ['projects','worklogs','keyTasks','personnel','trainings','achievements','awards','milestones']
+  leader: ['projects','keyTasks','personnel','trainings','achievements','awards','partyInfo','partyStudies','partyMeetings','partyMembers','partyTalks','partyTeams','partyPairs','partyNews','contractPlans','processRecords'],
+  operations: ['projects','budgetItems','contracts','worklogs','keyTasks','personnel','trainings','achievements','awards','assets','securityRecords','partyInfo','partyStudies','partyMeetings','partyMembers','partyTalks','partyTeams','partyPairs','partyNews','contractPlans','processRecords'],
+  technical: ['projects','worklogs','keyTasks','personnel','trainings','achievements','awards','milestones','processRecords']
 };
 
 function hashPassword(password, salt) {
@@ -70,8 +70,17 @@ function loadInitialData() {
   const data = JSON.parse(JSON.stringify(global.PCM_SAMPLE_DATA || {}));
   data.rules = PCM.defaultRules();
   WB.normalize(data);
+  require('./process.js').normalize(data);
   data.users = defaultUsers();
   data.settings = Object.assign({ orgName: '示范建设集团', currency: '元', displayUnit: 'wan', alertHorizonDays: 30 }, data.settings || {});
+  return data;
+}
+
+function seedProcessRecords(data) {
+  require('./process.js').normalize(data);
+  if (!Array.isArray(data.processRecords) || !data.processRecords.length) {
+    Object.assign(data, require('./process.js').sample());
+  }
   return data;
 }
 
@@ -80,7 +89,7 @@ function readData() {
     const raw = fs.readFileSync(DATA_FILE, 'utf8');
     const data = JSON.parse(raw);
     if (!Array.isArray(data.users) || !data.users.length) data.users = defaultUsers();
-    return data;
+    return seedProcessRecords(data);
   } catch (e) {
     const data = loadInitialData();
     fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf8');

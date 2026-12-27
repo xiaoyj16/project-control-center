@@ -343,6 +343,7 @@
     data.rules = Array.isArray(data.rules) && data.rules.length ? data.rules : PCM.defaultRules();
     ['projects', 'budgetItems', 'contracts', 'milestones', 'fundRecords'].forEach(k => { data[k] = Array.isArray(data[k]) ? data[k] : []; });
     WB.normalize(data);
+    if (window.PCM_PROCESS) PCM_PROCESS.normalize(data);
     return data;
   }
   function load() {
@@ -363,6 +364,9 @@
     return `<option value="">未关联</option>` + state.data.achievements.map(a => `<option value="${esc(a.id)}" ${a.id === selected ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
   }
 
+  function stageOptions(selected) {
+    return PCM_PROCESS.PROCESS_STAGES.map(stage => `<option value="${esc(stage.code)}" ${stage.code === selected ? 'selected' : ''}>${esc(stage.order)} ${esc(stage.name)}（${esc(stage.phase)}）</option>`).join('');
+  }
   function contractOptions(selected) {
     return `<option value="">未关联</option>` + state.data.contracts.map(c => `<option value="${esc(c.id)}" ${c.id === selected ? 'selected' : ''}>${esc(c.contractNo)} ${esc(c.name)}（${esc(projectName(c.projectId))}）</option>`).join('');
   }
@@ -393,7 +397,7 @@
     const today = effectiveToday();
     const base = PCM.summary(data, today);
     const wbMetrics = WB.metrics(data, today);
-    const wbAlerts = WB.alerts(data, today);
+    const wbAlerts = WB.alerts(data, today).concat(window.PCM_PROCESS ? PCM_PROCESS.alerts(data, today) : []);
     const order = { high: 0, medium: 1, low: 2 };
     const alerts = base.alerts.concat(wbAlerts).sort((a,b)=>order[a.level]-order[b.level]);
     return Object.assign({}, base, wbMetrics, { alerts });
@@ -948,6 +952,8 @@
         input = `<select data-field="${f.key}"><option value="">请选择项目</option>${projectOptions(value)}</select>`;
       } else if (f.type === 'contract') {
         input = `<select data-field="${f.key}">${contractOptions(value)}</select>`;
+      } else if (f.type === 'stage') {
+        input = `<select data-field="${f.key}">${stageOptions(value)}</select>`;
       } else if (f.type === 'personnel') {
         input = `<select data-field="${f.key}">${personnelOptions(value)}</select>`;
       } else if (f.type === 'achievement') {
@@ -1064,6 +1070,8 @@
       contracts: ['合同管理', '合同签订、执行进度、付款与预算占用联动分析'],
       milestones: ['里程碑管理', '基准、预测与实际完成偏差跟踪'],
       funds: ['资金计划管理', '流入流出计划、实际执行、累计结余与缺口预警'],
+      process: ['流程管控', '按项目全流程追踪阶段执行、责任方、交付物与瓶颈'],
+      milestoneOverview: ['里程碑总览', '跨项目按流程泳道对比关键节点进度差异'],
       worklogs: ['工作台账', '项目日常执行记录、问题与下一步计划跟踪'],
       keyTasks: ['重点工作', '重点任务、负责人、进度、优先级与逾期预警'],
       talent: ['人才与成果', '人员档案、培养计划、成果和奖励认证一体化管理'],
@@ -1082,6 +1090,7 @@
 
   function renderView() {
     renderProjectFilters();
+    if (window.PCM_PROCESS_UI && window.PCM_PROCESS_UI.renderView(state.view)) return;
     if (window.PCM_WORKBENCH_UI && window.PCM_WORKBENCH_UI.renderView(state.view)) return;
     if (state.view === 'dashboard') { renderInsights(); renderKpis(); renderDashboardCharts(); }
     if (state.view === 'projects') renderProjects();

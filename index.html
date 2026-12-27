@@ -49,6 +49,8 @@
       <button data-view="contracts">📄 合同管理</button>
       <button data-view="milestones">🚩 里程碑</button>
       <button data-view="funds">💰 资金计划</button>
+      <button data-view="process">🧭 流程管控</button>
+      <button data-view="milestoneOverview">🗺️ 里程碑总览</button>
       <button data-view="worklogs">📘 工作台账</button>
       <button data-view="keyTasks">🎯 重点工作</button>
       <button data-view="talent">👤 人才成果</button>
@@ -301,7 +303,64 @@
         </div>
       </section>
 
-            <section class="section" id="view-worklogs">
+            <section class="section" id="view-process">
+        <div class="card analysis-bar">
+          <div class="analysis-title">
+            <span class="pulse"></span>
+            <div>
+              <strong>项目流程管控</strong>
+              <small>按“立项—方案—预算—造价—采购—合同—验收—结算—支付”流程追踪执行进展与瓶颈</small>
+            </div>
+          </div>
+          <div class="analysis-controls">
+            <label class="control"><span>项目</span><select id="processProject" class="project-filter"></select></label>
+            <label class="control"><span>阶段状态</span><select id="processStatus"><option value="">全部状态</option><option value="pending">未开始</option><option value="running">进行中</option><option value="risk">临期冲刺</option><option value="overdue">已逾期</option><option value="blocked">受阻</option><option value="done">已完成</option></select></label>
+            <button class="btn ghost" id="btnProcessExpand">展开全部阶段</button>
+          </div>
+        </div>
+        <div class="grid kpis" id="processKpis"></div>
+        <div class="card chart-card">
+          <div class="card-head"><div><h3>流程推进图</h3><p>横向泳道按流程阶段展示状态、责任方、交付物和进度</p></div><span class="chip">流程执行</span></div>
+          <div id="processFlow"></div>
+        </div>
+        <div class="card chart-card">
+          <div class="card-head"><div><h3>阶段执行表</h3><p>可维护流程阶段进展、日期与备注，服务端按角色校验权限</p></div><span class="chip">明细</span></div>
+          <div class="toolbar">
+            <input class="grow" id="processSearch" placeholder="搜索阶段 / 责任方 / 交付物 / 备注" />
+            <button class="btn primary" data-new="processRecords">新增流程记录</button>
+          </div>
+          <div class="table-wrap" id="processTable"></div>
+        </div>
+      </section>
+
+      <section class="section" id="view-milestoneOverview">
+        <div class="card analysis-bar">
+          <div class="analysis-title">
+            <span class="pulse"></span>
+            <div><strong>关键里程碑跨项目总览</strong><small>一屏对比多个项目在流程泳道上的进度差异、逾期天数与延误集中点</small></div>
+          </div>
+          <div class="analysis-controls">
+            <label class="control"><span>排序</span><select id="milestoneSort"><option value="delay">延误优先</option><option value="progress">流程进度</option><option value="name">项目名称</option></select></label>
+            <label class="control"><span>展示</span><select id="milestoneMode"><option value="count">节点数量</option><option value="maxdelay">最大延误</option></select></label>
+            <button class="btn ghost" id="btnMilestoneDrill">查看项目流程</button>
+          </div>
+        </div>
+        <div class="grid kpis" id="milestoneOverviewKpis"></div>
+        <div class="card chart-card">
+          <div class="card-head"><div><h3>流程里程碑对比矩阵</h3><p>行代表项目，列代表流程阶段；颜色表示风险，数值表示节点数量/延误天数</p></div><span class="chip danger">差异识别</span></div>
+          <div class="milestone-matrix-wrap" id="milestoneMatrix"></div>
+        </div>
+        <div class="card chart-card">
+          <div class="card-head"><div><h3>项目流程进度差异</h3><p>以流程进度均值作为基准，识别落后和领先项目</p></div><span class="chip">对比</span></div>
+          <div id="milestoneProgressChart"></div>
+        </div>
+        <div class="card chart-card">
+          <div class="card-head"><div><h3>关键节点明细</h3><p>按逾期和风险排序，展示跨项目节点差异</p></div><span class="chip warn">优先处置</span></div>
+          <div class="table-wrap" id="milestoneDetailTable"></div>
+        </div>
+      </section>
+
+      <section class="section" id="view-worklogs">
         <div class="card">
           <div class="toolbar">
             <input class="grow" id="worklogSearch" placeholder="搜索标题 / 内容 / 作者" />
@@ -480,9 +539,11 @@
 
 <script src="core.js"></script>
   <script src="workbench.js"></script>
+  <script src="process.js"></script>
 <script src="sample-data.js"></script>
 <script src="app.js"></script>
   <script src="workbench-ui.js"></script>
+  <script src="process-ui.js"></script>
   <script src="auth-client.js"></script>
   <script src="user-ui.js"></script>
   <div class="notification-drawer" id="notificationDrawer">

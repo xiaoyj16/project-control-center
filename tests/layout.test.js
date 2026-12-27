@@ -44,7 +44,7 @@ test('login shell and application shell do not overlap', () => {
 test('sidebar exposes every registered view and remains scrollable', () => {
   const views = [...html.matchAll(/data-view="([^"]+)"/g)].map(match => match[1]);
   const sections = [...html.matchAll(/id="view-([^"]+)"/g)].map(match => match[1]);
-  assert.equal(views.length, 15);
+  assert.equal(views.length, 17);
   assert.deepEqual(sections.sort(), [...new Set(views)].sort());
   assert.ok(css.includes('.nav {'));
   assert.ok(/\.nav \{[^}]*overflow-y:\s*auto/.test(css));

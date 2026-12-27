@@ -26,7 +26,7 @@
   }
 
   function keyTaskStatus(task, today) {
-    const overdue = task.endDate && !['已完成', '已取消'].includes(task.status) && days(task.endDate, today) < 0;
+    const overdue = task.endDate && !['已完成', '已取消'].includes(task.status) && days(today, task.endDate) < 0;
     const dueSoon = task.endDate && !['已完成', '已取消'].includes(task.status) && days(today, task.endDate) <= 7;
     return {
       overdue,

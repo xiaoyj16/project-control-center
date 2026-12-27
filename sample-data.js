@@ -75,3 +75,6 @@ Object.assign(globalScope.PCM_SAMPLE_DATA, workbench.sample());
 
 
 
+
+const processModule = globalScope.PCM_PROCESS || require('./process.js');
+Object.assign(globalScope.PCM_SAMPLE_DATA, processModule.sample());
